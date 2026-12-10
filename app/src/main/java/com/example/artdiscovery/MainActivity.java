@@ -88,7 +88,7 @@ public class MainActivity extends AppCompatActivity {
                     // 顯示圖片載入完成的 Toast 訊息。
                     Toast.makeText(
                             MainActivity.this,
-                            "作品圖片頁面載入完成！",
+                            "圖片載入完成！",
                             Toast.LENGTH_SHORT
                     ).show();
 
@@ -111,7 +111,7 @@ public class MainActivity extends AppCompatActivity {
             webArtwork.loadUrl("about:blank");
 
             // 呼叫 ArtworkApi，取得一筆藝術作品。
-            ArtworkApi.fetchOneArtwork(new ArtworkApi.Callback() {
+            ArtworkApi.fetchRandomArtwork(new ArtworkApi.Callback() {
 
                 // API 成功回傳資料時執行。
                 @Override
@@ -122,7 +122,7 @@ public class MainActivity extends AppCompatActivity {
                             "作品編號：" + artwork.id + "\n" +
                                     "作品名稱：" + artwork.title + "\n" +
                                     "作者：" + artwork.artistTitle + "\n" +
-                                    "創作年代：" + artwork.dateDisplay + "\n" +
+                                    "創作年代：西元" + artwork.dateDisplay + "年\n" +
                                     "公眾領域：" +
                                     (artwork.isPublicDomain ? "是" : "否");
 
@@ -146,12 +146,13 @@ public class MainActivity extends AppCompatActivity {
                             "https://www.artic.edu/iiif/2/" +
                                     artwork.imageId +
                                     "/full/843,/0/default.jpg";
-                    // 顯示圖片載入中的 Toast 訊息。
-                    Toast.makeText(
-                            MainActivity.this,
-                            "正在載入作品圖片...",
-                            Toast.LENGTH_SHORT
-                    ).show();
+
+//                    // 顯示圖片載入中的 Toast 訊息。
+//                    Toast.makeText(
+//                            MainActivity.this,
+//                            "正在載入作品圖片...",
+//                            Toast.LENGTH_SHORT
+//                    ).show();
 
 
                     // 使用 WebView 載入圖片網址。

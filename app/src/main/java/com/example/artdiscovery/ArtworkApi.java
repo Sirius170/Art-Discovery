@@ -13,6 +13,11 @@ import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -34,12 +39,12 @@ public class ArtworkApi {
 
     // API 網址：
     // 搜尋條件為 is_public_domain = true
-    // limit = 1，代表只取得一筆資料
+    // limit = 20，代表一次取得 20 筆資料
     // fields 用來指定我們需要的欄位
     private static final String API_URL =
             "https://api.artic.edu/api/v1/artworks/search"
                     + "?query%5Bterm%5D%5Bis_public_domain%5D=true"
-                    + "&limit=1"
+                    + "&limit=20"
                     + "&fields=id,title,artist_title,date_display,image_id,is_public_domain";
 
     // 建立背景執行緒，負責處理網路請求。
@@ -101,7 +106,7 @@ public class ArtworkApi {
      *
      * @param callback 用來接收成功或失敗的結果
      */
-    public static void fetchOneArtwork(Callback callback) {
+    public static void fetchRandomArtwork(Callback callback) {
 
         // 將網路工作交給背景執行緒處理。
         executor.execute(() -> {
@@ -121,10 +126,10 @@ public class ArtworkApi {
                 // 設定連線逾時時間為 10 秒。
                 connection.setConnectTimeout(10000);
 
-                // 設定讀取資料逾時時間為 10000 毫秒。
+                // 設定讀取資料逾時時間為 10 秒。
                 connection.setReadTimeout(10000);
 
-                // 告訴伺服器，我們希望接收 JSON 格式資料。
+                // 告訴伺服器希望接收 JSON 格式資料。
                 connection.setRequestProperty(
                         "Accept", "application/json"
                 );
@@ -169,60 +174,97 @@ public class ArtworkApi {
                 JSONObject jsonObject =
                         new JSONObject(response.toString());
 
-                // API 回傳的作品資料放在 data 陣列中。
+                // 取得 API 回傳的作品資料放在 data 陣列中。
                 JSONArray dataArray = jsonObject.getJSONArray("data");
 
-                // 確認 API 是否真的有回傳作品。
-                if (dataArray.length() == 0) {
-                    throw new IOException("API 沒有回傳任何作品資料");
+                // 建立作品清單，用來保存符合條件的作品。
+                List<Artwork> artworkList = new ArrayList<>();
+
+                // 逐一檢查 API 回傳的作品。
+                for (int i = 0; i < dataArray.length(); i++) {
+
+                    JSONObject artworkJson =
+                            dataArray.getJSONObject(i);
+
+                    // 取得圖片識別碼。
+                    String imageId = getJsonString(
+                            artworkJson, "image_id", ""
+                    );
+
+                    // 沒有圖片識別碼的作品先跳過。
+                    if (imageId.isEmpty()) {
+                        continue;
+                    }
+
+                    // 取得作品編號。
+                    int id = artworkJson.getInt("id");
+
+                    // 取得作品名稱。
+                    String title = getJsonString(
+                            artworkJson, "title", "未提供作品名稱"
+                    );
+
+                    // 取得作者。
+                    String artistTitle = getJsonString(
+                            artworkJson, "artist_title", "未知作者"
+                    );
+
+                    // 取得創作年代。
+                    String dateDisplay = getJsonString(
+                            artworkJson, "date_display", "未提供年代"
+                    );
+
+                    // 取得是否為公眾領域作品。
+                    boolean isPublicDomain =
+                            artworkJson.optBoolean(
+                                    "is_public_domain", false
+                            );
+
+                    // 將資料整理成 Artwork 物件。
+                    Artwork artwork = new Artwork(
+                            id,
+                            title,
+                            artistTitle,
+                            dateDisplay,
+                            imageId,
+                            isPublicDomain
+                    );
+
+                    // 將作品加入清單。
+                    artworkList.add(artwork);
                 }
 
-                // 因為這次只要求一筆作品，所以取出第 0 筆。
-                JSONObject artworkJson = dataArray.getJSONObject(0);
+                // 確認是否有任何符合條件的作品。
+                if (artworkList.isEmpty()) {
+                    throw new IOException(
+                            "目前沒有取得具有圖片的作品"
+                    );
+                }
 
-                // 從 JSON 中取出各個欄位。
-                int id = artworkJson.getInt("id");
+                // 建立 Random 物件，用來產生隨機數字。
+                Random random = new Random();
 
-                String title = getJsonString(
-                        artworkJson, "title", "未提供作品名稱"
+                // 隨機產生作品清單中的索引值。
+                int randomIndex = random.nextInt(artworkList.size());
+
+                // 根據隨機索引值，取得一件作品。
+                Artwork selectedArtwork = artworkList.get(randomIndex);
+
+                // 除錯：確認這次隨機抽到的作品。
+                android.util.Log.d(
+                        "ArtworkApi",
+                        "隨機抽到作品：" + selectedArtwork.title
+                                + "，作品編號：" + selectedArtwork.id
                 );
 
-                String artistTitle = getJsonString(
-                        artworkJson, "artist_title", "未知作者"
+                // 將結果傳回主執行緒。
+                mainHandler.post(
+                        () -> callback.onSuccess(selectedArtwork)
                 );
-
-                String dateDisplay = getJsonString(
-                        artworkJson, "date_display", "未提供年代"
-                );
-
-                String imageId = getJsonString(
-                        artworkJson, "image_id", ""
-                );
-
-                // 除錯：確認 API 是否有取得圖片識別碼。
-                android.util.Log.d("ArtworkApi", "image_id = " + imageId);
-
-                boolean isPublicDomain =
-                        artworkJson.optBoolean("is_public_domain", false);
-
-                // 將解析出的資料整理成 Artwork 物件。
-                Artwork artwork = new Artwork(
-                        id,
-                        title,
-                        artistTitle,
-                        dateDisplay,
-                        imageId,
-                        isPublicDomain
-                );
-
-                // 背景執行緒不能直接更新畫面，
-                // 因此透過 Handler 將結果傳回主執行緒。
-                mainHandler.post(() -> callback.onSuccess(artwork));
 
             } catch (Exception e) {
 
-                // 如果連線失敗或 JSON 解析失敗，
-                // 將錯誤訊息傳回 MainActivity。
+                // 如果連線或 JSON 解析失敗，取得錯誤訊息。
                 String errorMessage = e.getMessage();
 
                 if (errorMessage == null) {
@@ -231,6 +273,7 @@ public class ArtworkApi {
 
                 final String finalErrorMessage = errorMessage;
 
+                // 將錯誤訊息傳回 MainActivity。
                 mainHandler.post(
                         () -> callback.onError(finalErrorMessage)
                 );
