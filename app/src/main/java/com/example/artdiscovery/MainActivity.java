@@ -1,5 +1,6 @@
 package com.example.artdiscovery;
 
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
@@ -149,8 +150,8 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnFavorites.setOnClickListener(v -> {
-            String msg = isEnglish ? "Opening: My Favorites" : "即將前往：我的收藏";
-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+            Intent intent = new Intent(MainActivity.this, FavoriteActivity.class);
+            startActivity(intent);
         });
     }
 }
