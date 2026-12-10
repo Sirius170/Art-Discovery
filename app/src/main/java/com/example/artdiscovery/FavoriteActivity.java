@@ -11,6 +11,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.artdiscovery.adapter.ArtAdapter;
+import com.example.artdiscovery.firebase.FavoriteManager;
 import com.example.artdiscovery.model.Artwork;
 
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ public class FavoriteActivity extends AppCompatActivity {
     private TextView tvEmptyFavorites;
 
     private ArtAdapter adapter;
+    private FavoriteManager favoriteManager;
     private final List<Artwork> favoriteList = new ArrayList<>();
     private boolean isEnglish = false;
 
@@ -34,13 +36,21 @@ public class FavoriteActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_favorite);
 
+        favoriteManager = new FavoriteManager(this);
+
         loadLanguagePreference();
         initViews();
-        loadSampleFavorites(); // Day 4 先用測試資料驗證 ListView UI，Day 5 改接 Firestore
         setupAdapter();
         updateLanguageUI();
-        updateEmptyState();
         setupListeners();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadLanguagePreference();
+        updateLanguageUI();
+        loadFavoritesFromFirestore();
     }
 
     private void loadLanguagePreference() {
@@ -56,26 +66,85 @@ public class FavoriteActivity extends AppCompatActivity {
         tvEmptyFavorites = findViewById(R.id.tvEmptyFavorites);
     }
 
-    private void loadSampleFavorites() {
-        favoriteList.clear();
-        favoriteList.add(new Artwork("1", "星夜 The Starry Night", "Vincent van Gogh", "1889", ""));
-        favoriteList.add(new Artwork("2", "吶喊 The Scream", "Edvard Munch", "1893", ""));
-        favoriteList.add(new Artwork("3", "記憶的永恆", "Salvador Dalí", "1931", ""));
-    }
-
     private void setupAdapter() {
         adapter = new ArtAdapter(this, favoriteList, true, (artwork, position) -> {
-            favoriteList.remove(position);
-            adapter.notifyDataSetChanged();
-            updateFavoriteCount();
-            updateEmptyState();
+            favoriteManager.removeFavorite(artwork.getId(), new FavoriteManager.ActionCallback() {
+                @Override
+                public void onSuccess() {
+                    if (position >= 0 && position < favoriteList.size()) {
+                        favoriteList.remove(position);
+                        adapter.notifyDataSetChanged();
+                        updateFavoriteCount();
+                        updateEmptyState();
+                    }
+                    String msg = isEnglish
+                            ? "Removed: " + artwork.getTitle()
+                            : "已移除收藏：" + artwork.getTitle();
+                    Toast.makeText(FavoriteActivity.this, msg, Toast.LENGTH_SHORT).show();
+                }
 
-            String msg = isEnglish
-                    ? "Removed: " + artwork.getTitle()
-                    : "已移除收藏：" + artwork.getTitle();
-            Toast.makeText(FavoriteActivity.this, msg, Toast.LENGTH_SHORT).show();
+                @Override
+                public void onFailure(String errorMessage) {
+                    String msg = isEnglish
+                            ? "Failed to remove: " + errorMessage
+                            : "移除失敗：" + errorMessage;
+                    Toast.makeText(FavoriteActivity.this, msg, Toast.LENGTH_SHORT).show();
+                }
+            });
         });
         lvFavorites.setAdapter(adapter);
+    }
+
+    private void loadFavoritesFromFirestore() {
+        favoriteManager.getFavorites(new FavoriteManager.LoadFavoritesCallback() {
+            @Override
+            public void onSuccess(List<Artwork> artworks) {
+                favoriteList.clear();
+                favoriteList.addAll(artworks);
+                adapter.notifyDataSetChanged();
+                updateFavoriteCount();
+                updateEmptyState();
+            }
+
+            @Override
+            public void onFailure(String errorMessage) {
+                updateFavoriteCount();
+                updateEmptyState();
+                String msg = isEnglish
+                        ? "Failed to load favorites: " + errorMessage
+                        : "讀取收藏失敗：" + errorMessage;
+                Toast.makeText(FavoriteActivity.this, msg, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    /**
+     * 測試寫入用方法：其他頁面（如詳情頁、盲盒頁）未來可直接呼叫 favoriteManager.addFavorite(...)
+     */
+    private void testAddSampleFavorite() {
+        Artwork sample = new Artwork(
+                "starry_night_1889",
+                "The Starry Night",
+                "Vincent van Gogh",
+                "1889",
+                ""
+        );
+        favoriteManager.addFavorite(sample, new FavoriteManager.ActionCallback() {
+            @Override
+            public void onSuccess() {
+                loadFavoritesFromFirestore();
+                Toast.makeText(FavoriteActivity.this,
+                        isEnglish ? "Saved to favorites" : "已加入收藏",
+                        Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onFailure(String errorMessage) {
+                Toast.makeText(FavoriteActivity.this,
+                        (isEnglish ? "Save failed: " : "收藏失敗：") + errorMessage,
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void updateLanguageUI() {
@@ -108,6 +177,8 @@ public class FavoriteActivity extends AppCompatActivity {
 
     private void setupListeners() {
         btnBackHome.setOnClickListener(v -> finish());
+
+        tvEmptyFavorites.setOnClickListener(v -> testAddSampleFavorite());
 
         lvFavorites.setOnItemClickListener((parent, view, position, id) -> {
             Artwork selected = favoriteList.get(position);

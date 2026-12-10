@@ -52,11 +52,11 @@ public class MainActivity extends AppCompatActivity {
         setupListeners();
 
         // Day 3 Firestore 連線測試（驗證成功後可註解或移除）
-        runFirestoreConnectionTest();
+        //runFirestoreConnectionTest();
     }
 
-    private void runFirestoreConnectionTest() {
-        FavoriteManager favoriteManager = new FavoriteManager();
+    /*private void runFirestoreConnectionTest() {
+        FavoriteManager favoriteManager = new FavoriteManager(this);
         favoriteManager.testConnection(new FavoriteManager.ConnectionCallback() {
             @Override
             public void onSuccess(String message) {
@@ -70,7 +70,7 @@ public class MainActivity extends AppCompatActivity {
                 Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_LONG).show();
             }
         });
-    }
+    }*/
 
     private void initViews() {
         tvAppSubtitle = findViewById(R.id.tvAppSubtitle);
