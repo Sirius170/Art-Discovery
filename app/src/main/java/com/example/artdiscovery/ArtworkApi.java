@@ -199,6 +199,9 @@ public class ArtworkApi {
                         artworkJson, "image_id", ""
                 );
 
+                // 除錯：確認 API 是否有取得圖片識別碼。
+                android.util.Log.d("ArtworkApi", "image_id = " + imageId);
+
                 boolean isPublicDomain =
                         artworkJson.optBoolean("is_public_domain", false);
 

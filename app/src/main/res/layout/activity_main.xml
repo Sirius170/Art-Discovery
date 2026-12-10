@@ -51,20 +51,32 @@
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginTop="36dp" />
 
-    <!-- 顯示 API 請求狀態與作品資料 -->
-    <TextView
-        android:id="@+id/tvArtworkInfo"
+    <!-- 使用 WebView 顯示藝術作品圖片 -->
+    <WebView
+        android:id="@+id/webArtwork"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="按下按鈕，開始探索藝術作品！"
-        android:textSize="16sp"
-        android:textColor="#333333"
-        android:lineSpacingExtra="8dp"
-        android:padding="16dp"
+        android:layout_height="280dp"
+        android:background="#F2F2F2"
 
         app:layout_constraintTop_toBottomOf="@id/btnLoadArtwork"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginTop="24dp" />
+
+    <!-- 顯示 API 請求狀態與作品資料 -->
+    <TextView
+        android:id="@+id/tvArtworkInfo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:lineSpacingExtra="8dp"
+        android:padding="16dp"
+        android:text="按下按鈕，開始探索藝術作品！"
+        android:textColor="#333333"
+        android:textSize="16sp"
+
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/webArtwork" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
