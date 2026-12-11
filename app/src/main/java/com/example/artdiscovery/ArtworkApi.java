@@ -12,6 +12,7 @@ import java.io.InputStreamReader;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.Random;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
 
 /**
  * ArtworkApi
@@ -37,15 +39,24 @@ import java.util.concurrent.Executors;
  */
 public class ArtworkApi {
 
-    // API 網址：
+    // API 的共同網址，之後搜尋和取得詳細資料都會使用。
+    private static final String BASE_URL =
+            "https://api.artic.edu/api/v1";
+
+    //  隨機盲盒使用的 API 網址。
+    // 一次取得 20 筆作品，再由 App 隨機挑選一筆。
+    //
     // 搜尋條件為 is_public_domain = true
     // limit = 20，代表一次取得 20 筆資料
     // fields 用來指定我們需要的欄位
-    private static final String API_URL =
-            "https://api.artic.edu/api/v1/artworks/search"
+    private static final String RANDOM_API_URL  =
+            BASE_URL + "/artworks/search"
                     + "?query%5Bterm%5D%5Bis_public_domain%5D=true"
                     + "&limit=20"
                     + "&fields=id,title,artist_title,date_display,image_id,is_public_domain";
+
+    // 保留原本的 API_URL 名稱，避免舊程式碼引用時發生錯誤。
+    private static final String API_URL = RANDOM_API_URL;
 
     // 建立背景執行緒，負責處理網路請求。
     // 網路請求不能直接在主執行緒執行，否則可能造成畫面卡住。
@@ -73,6 +84,13 @@ public class ArtworkApi {
         public String imageId;
         public boolean isPublicDomain;
 
+        // 以下欄位主要提供作品詳細資訊使用。
+        public String artworkTypeTitle;
+        public String description;
+        public String dimensions;
+        public String placeOfOrigin;
+        public String artistDisplay;
+
         // 建構子：建立作品物件時，將取得的資料存進去。
         public Artwork(int id, String title, String artistTitle,
                        String dateDisplay, String imageId,
@@ -84,13 +102,77 @@ public class ArtworkApi {
             this.dateDisplay = dateDisplay;
             this.imageId = imageId;
             this.isPublicDomain = isPublicDomain;
+
+            // 先給予預設值，避免欄位為 null 時畫面顯示 null。
+            this.artworkTypeTitle = "未提供";
+            this.description = "未提供";
+            this.dimensions = "未提供";
+            this.placeOfOrigin = "未提供";
+            this.artistDisplay = "未提供";
         }
+    }
+
+    /**
+     * Artist 類別：保存藝術家清單所需的 ID 與名稱。
+     */
+    public static class Artist {
+        public int id;
+        public String title;
+
+        public Artist(int id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+    }
+
+    /** 回傳藝術家清單的 Callback。 */
+    public interface ArtistCallback {
+        void onSuccess(List<Artist> artists);
+        void onError(String errorMessage);
+    }
+
+    /**
+     * 取得藝術家清單，讓探索頁面直接顯示名稱，無須使用者輸入。
+     * 先讀取 API 的 artists 資源，最多顯示 100 位藝術家。
+     */
+    public static void fetchArtists(ArtistCallback callback) {
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                String requestUrl = BASE_URL
+                        + "/artists?limit=100&fields=id,title";
+                connection = openConnection(requestUrl);
+
+                JSONObject jsonObject = new JSONObject(readResponse(connection));
+                JSONArray dataArray = jsonObject.getJSONArray("data");
+                List<Artist> artists = new ArrayList<>();
+
+                for (int i = 0; i < dataArray.length(); i++) {
+                    JSONObject artistJson = dataArray.getJSONObject(i);
+                    int id = artistJson.getInt("id");
+                    String title = getJsonString(
+                            artistJson, "title", "未提供藝術家名稱"
+                    );
+                    if (!title.isEmpty()) {
+                        artists.add(new Artist(id, title));
+                    }
+                }
+
+                mainHandler.post(() -> callback.onSuccess(artists));
+            } catch (Exception e) {
+                postError(callback::onError, e);
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        });
     }
 
 
     /**
-     * Callback 介面：
-     * 用來通知 MainActivity API 請求的結果。
+     * 單筆作品 Callback：
+     * 用於隨機抽取作品時回傳一筆作品。
      *
      * onSuccess：成功取得作品資料。
      * onError：請求或解析過程發生錯誤。
@@ -100,10 +182,26 @@ public class ArtworkApi {
         void onError(String errorMessage);
     }
 
+    /**
+     * 多筆作品 Callback：
+     * 用於藝術家搜尋等會回傳作品清單的功能。
+     */
+    public interface ListCallback {
+        void onSuccess(List<Artwork> artworks);
+        void onError(String errorMessage);
+    }
+
+    /**
+     * 取得詳細資料 Callback：
+     * 點選搜尋結果後，使用作品 ID 取得完整資料。
+     */
+    public interface DetailCallback {
+        void onSuccess(Artwork artwork);
+        void onError(String errorMessage);
+    }
 
     /**
      * 取得一筆公眾領域藝術作品。
-     *
      * @param callback 用來接收成功或失敗的結果
      */
     public static void fetchRandomArtwork(Callback callback) {
@@ -114,174 +212,50 @@ public class ArtworkApi {
             HttpURLConnection connection = null;
 
             try {
-                // 將 API 網址轉換成 URL 物件。
-                URL url = new URL(API_URL);
+                // 建立 API 連線。
+                connection = openConnection(RANDOM_API_URL);
 
-                // 建立 HTTP 連線。
-                connection = (HttpURLConnection) url.openConnection();
+                // 讀取 API 回傳的 JSON 內容。
+                String response = readResponse(connection);
 
-                // 設定請求方式為 GET。
-                connection.setRequestMethod("GET");
-
-                // 設定連線逾時時間為 10 秒。
-                connection.setConnectTimeout(10000);
-
-                // 設定讀取資料逾時時間為 10 秒。
-                connection.setReadTimeout(10000);
-
-                // 告訴伺服器希望接收 JSON 格式資料。
-                connection.setRequestProperty(
-                        "Accept", "application/json"
-                );
-
-                // 依照美術館 API 文件的建議，標示應用程式名稱。
-                connection.setRequestProperty(
-                        "AIC-User-Agent", "ArtDiscovery Android App"
-                );
-
-                // 發送請求，並取得伺服器回傳的 HTTP 狀態碼。
-                int responseCode = connection.getResponseCode();
-
-                // HTTP 200 代表請求成功。
-                if (responseCode != HttpURLConnection.HTTP_OK) {
-                    throw new IOException(
-                            "伺服器回應錯誤，HTTP 狀態碼：" + responseCode
-                    );
-                }
-
-                // 取得伺服器回傳的資料串流。
-                InputStream inputStream = connection.getInputStream();
-
-                // 使用 BufferedReader 逐行讀取 JSON 文字。
-                BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(
-                                inputStream, StandardCharsets.UTF_8
-                        )
-                );
-
-                StringBuilder response = new StringBuilder();
-                String line;
-
-                // 將每一行資料串接起來，組成完整 JSON 字串。
-                while ((line = reader.readLine()) != null) {
-                    response.append(line);
-                }
-
-                // 關閉資料讀取串流。
-                reader.close();
-
-                // 將 JSON 字串轉換成 JSONObject。
-                JSONObject jsonObject =
-                        new JSONObject(response.toString());
-
-                // 取得 API 回傳的作品資料放在 data 陣列中。
+                JSONObject jsonObject = new JSONObject(response);
                 JSONArray dataArray = jsonObject.getJSONArray("data");
 
-                // 建立作品清單，用來保存符合條件的作品。
+                // 將 API 回傳的多筆作品整理成清單。
                 List<Artwork> artworkList = new ArrayList<>();
 
-                // 逐一檢查 API 回傳的作品。
                 for (int i = 0; i < dataArray.length(); i++) {
+                    Artwork artwork = parseArtwork(dataArray.getJSONObject(i));
 
-                    JSONObject artworkJson =
-                            dataArray.getJSONObject(i);
-
-                    // 取得圖片識別碼。
-                    String imageId = getJsonString(
-                            artworkJson, "image_id", ""
-                    );
-
-                    // 沒有圖片識別碼的作品先跳過。
-                    if (imageId.isEmpty()) {
-                        continue;
+                    // 盲盒需要顯示圖片，因此沒有 image_id 的作品先略過。
+                    if (artwork.imageId != null && !artwork.imageId.isEmpty()) {
+                        artworkList.add(artwork);
                     }
-
-                    // 取得作品編號。
-                    int id = artworkJson.getInt("id");
-
-                    // 取得作品名稱。
-                    String title = getJsonString(
-                            artworkJson, "title", "未提供作品名稱"
-                    );
-
-                    // 取得作者。
-                    String artistTitle = getJsonString(
-                            artworkJson, "artist_title", "未知作者"
-                    );
-
-                    // 取得創作年代。
-                    String dateDisplay = getJsonString(
-                            artworkJson, "date_display", "未提供年代"
-                    );
-
-                    // 取得是否為公眾領域作品。
-                    boolean isPublicDomain =
-                            artworkJson.optBoolean(
-                                    "is_public_domain", false
-                            );
-
-                    // 將資料整理成 Artwork 物件。
-                    Artwork artwork = new Artwork(
-                            id,
-                            title,
-                            artistTitle,
-                            dateDisplay,
-                            imageId,
-                            isPublicDomain
-                    );
-
-                    // 將作品加入清單。
-                    artworkList.add(artwork);
                 }
 
-                // 確認是否有任何符合條件的作品。
                 if (artworkList.isEmpty()) {
-                    throw new IOException(
-                            "目前沒有取得具有圖片的作品"
-                    );
+                    throw new IOException("目前沒有取得具有圖片的作品");
                 }
 
-                // 建立 Random 物件，用來產生隨機數字。
+                // 從取得的作品清單中隨機挑選一筆。
                 Random random = new Random();
-
-                // 隨機產生作品清單中的索引值。
                 int randomIndex = random.nextInt(artworkList.size());
-
-                // 根據隨機索引值，取得一件作品。
                 Artwork selectedArtwork = artworkList.get(randomIndex);
 
-                // 除錯：確認這次隨機抽到的作品。
                 android.util.Log.d(
                         "ArtworkApi",
                         "隨機抽到作品：" + selectedArtwork.title
                                 + "，作品編號：" + selectedArtwork.id
                 );
 
-                // 將結果傳回主執行緒。
-                mainHandler.post(
-                        () -> callback.onSuccess(selectedArtwork)
-                );
+                // 將成功結果送回 Android 主執行緒。
+                mainHandler.post(() -> callback.onSuccess(selectedArtwork));
 
             } catch (Exception e) {
-
-                // 如果連線或 JSON 解析失敗，取得錯誤訊息。
-                String errorMessage = e.getMessage();
-
-                if (errorMessage == null) {
-                    errorMessage = "發生未知錯誤";
-                }
-
-                final String finalErrorMessage = errorMessage;
-
-                // 將錯誤訊息傳回 MainActivity。
-                mainHandler.post(
-                        () -> callback.onError(finalErrorMessage)
-                );
+                postError(callback::onError, e);
 
             } finally {
-
-                // 不論成功或失敗，都要關閉連線，
-                // 避免長時間占用網路資源。
+                // 請求結束後關閉連線。
                 if (connection != null) {
                     connection.disconnect();
                 }
@@ -289,14 +263,302 @@ public class ArtworkApi {
         });
     }
 
+    /**
+     * 依照藝術家名稱搜尋作品。
+     *
+     * 使用 Elasticsearch 的 match 查詢 artist_title 欄位，
+     * 而不是只用一般 q 搜尋所有作品文字，
+     * 讓搜尋結果更符合「藝術家搜尋」的需求。
+     *
+     * @param artistName 使用者輸入的藝術家名稱
+     * @param callback   接收作品清單或錯誤訊息
+     */
+    public static void searchArtworksByArtist(
+            String artistName,
+            ListCallback callback) {
+
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+
+            try {
+                // 建立 Elasticsearch Query DSL 查詢內容。
+                JSONObject matchObject = new JSONObject();
+                matchObject.put("artist_title", artistName);
+
+                JSONObject queryObject = new JSONObject();
+                queryObject.put("match", matchObject);
+
+                // params 是 API 支援的 JSON 查詢參數。
+                JSONObject paramsObject = new JSONObject();
+                paramsObject.put("query", queryObject);
+                paramsObject.put("limit", 30);
+                paramsObject.put(
+                        "fields",
+                        "id,title,artist_title,date_display,image_id,"
+                                + "is_public_domain,artwork_type_title"
+                );
+
+                // 將 JSON 轉成 URL 可使用的編碼字串。
+                String encodedParams = URLEncoder.encode(
+                        paramsObject.toString(), "UTF-8"
+                );
+
+                String requestUrl =
+                        BASE_URL + "/artworks/search?params=" + encodedParams;
+
+                connection = openConnection(requestUrl);
+
+                String response = readResponse(connection);
+                JSONObject jsonObject = new JSONObject(response);
+                JSONArray dataArray = jsonObject.getJSONArray("data");
+
+                List<Artwork> artworkList = new ArrayList<>();
+
+                // 將每一筆搜尋結果轉換成 Artwork 物件。
+                for (int i = 0; i < dataArray.length(); i++) {
+                    JSONObject artworkJson = dataArray.getJSONObject(i);
+                    artworkList.add(parseArtwork(artworkJson));
+                }
+
+                // 搜尋結果可能為空，這不代表 API 發生錯誤。
+                // 因此仍回傳空清單，交由畫面顯示「查無作品」。
+                mainHandler.post(() -> callback.onSuccess(artworkList));
+
+            } catch (Exception e) {
+                postError(callback::onError, e);
+
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        });
+    }
 
     /**
-     * 安全取得 JSON 字串的方法。
+     * 依照藝術家 ID 搜尋作品，避免只用名稱比對時出現同名或近似名稱結果。
+     */
+    public static void searchArtworksByArtistId(
+            int artistId,
+            ListCallback callback) {
+
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                JSONObject termObject = new JSONObject();
+                termObject.put("artist_id", artistId);
+
+                JSONObject queryObject = new JSONObject();
+                queryObject.put("term", termObject);
+
+                JSONObject paramsObject = new JSONObject();
+                paramsObject.put("query", queryObject);
+                paramsObject.put("size", 30);
+                paramsObject.put("fields",
+                        "id,title,artist_title,date_display,image_id,"
+                                + "is_public_domain,artwork_type_title");
+
+                String encodedParams = URLEncoder.encode(
+                        paramsObject.toString(), "UTF-8");
+                String requestUrl = BASE_URL
+                        + "/artworks/search?params=" + encodedParams;
+
+                connection = openConnection(requestUrl);
+                JSONObject response = new JSONObject(readResponse(connection));
+                JSONArray dataArray = response.getJSONArray("data");
+                List<Artwork> artworks = new ArrayList<>();
+
+                for (int i = 0; i < dataArray.length(); i++) {
+                    artworks.add(parseArtwork(dataArray.getJSONObject(i)));
+                }
+
+                mainHandler.post(() -> callback.onSuccess(artworks));
+            } catch (Exception e) {
+                postError(callback::onError, e);
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        });
+    }
+
+    /**
+     * 依照作品 ID 取得單件作品的詳細資料。
      *
-     * 有些作品可能沒有作者或年代資料，
-     * 因此不能直接假設每個欄位一定有內容。
+     * 搜尋清單只顯示必要欄位，使用者點選作品時，
+     * 再向 API 取得描述、尺寸、來源地等詳細資訊。
      *
-     * 如果欄位不存在或值為 null，就回傳預設文字。
+     * @param artworkId 作品唯一編號
+     * @param callback  接收詳細資料或錯誤訊息
+     */
+    public static void fetchArtworkDetails(
+            int artworkId,
+            DetailCallback callback) {
+
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+
+            try {
+                // 指定需要的詳細欄位，避免下載不必要的資料。
+                String fields =
+                        "id,title,artist_title,artist_display,date_display,"
+                                + "image_id,is_public_domain,artwork_type_title,"
+                                + "description,dimensions,place_of_origin";
+
+                String requestUrl =
+                        BASE_URL + "/artworks/" + artworkId
+                                + "?fields=" + URLEncoder.encode(fields, "UTF-8");
+
+                connection = openConnection(requestUrl);
+
+                String response = readResponse(connection);
+                JSONObject jsonObject = new JSONObject(response);
+
+                // 詳細資料 API 的 data 是單一 JSON 物件，不是陣列。
+                JSONObject artworkJson = jsonObject.getJSONObject("data");
+                Artwork artwork = parseArtwork(artworkJson);
+
+                // 將詳細資料傳回主執行緒。
+                mainHandler.post(() -> callback.onSuccess(artwork));
+
+            } catch (Exception e) {
+                postError(callback::onError, e);
+
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        });
+    }
+
+    /**
+     * 建立 HTTP GET 連線。
+     *
+     * 將共用的連線設定集中在這裡，
+     * 之後新增 API 功能時就不必重複撰寫。
+     */
+    private static HttpURLConnection openConnection(String requestUrl)
+            throws IOException {
+
+        URL url = new URL(requestUrl);
+        HttpURLConnection connection =
+                (HttpURLConnection) url.openConnection();
+
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(10000);
+
+        // 告知伺服器希望接收 JSON 格式。
+        connection.setRequestProperty("Accept", "application/json");
+
+        // 標示應用程式名稱，符合 AIC API 文件的建議。
+        connection.setRequestProperty(
+                "AIC-User-Agent", "ArtDiscovery Android App"
+        );
+
+        return connection;
+    }
+
+    /**
+     * 讀取 HTTP 回應內容。
+     *
+     * 如果 HTTP 狀態碼不是 200，就視為請求失敗。
+     */
+    private static String readResponse(HttpURLConnection connection)
+            throws IOException {
+
+        int responseCode = connection.getResponseCode();
+
+        if (responseCode != HttpURLConnection.HTTP_OK) {
+            throw new IOException(
+                    "伺服器回應錯誤，HTTP 狀態碼：" + responseCode
+            );
+        }
+
+        InputStream inputStream = connection.getInputStream();
+
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(inputStream, StandardCharsets.UTF_8)
+        );
+
+        StringBuilder response = new StringBuilder();
+        String line;
+
+        // 逐行讀取回應內容，組成完整 JSON 字串。
+        while ((line = reader.readLine()) != null) {
+            response.append(line);
+        }
+
+        reader.close();
+        return response.toString();
+    }
+
+    /**
+     * 將 API 的 JSON 作品資料轉換成 Artwork 物件。
+     *
+     * 搜尋結果和詳細資料都使用這個方法，
+     * 可避免相同欄位的解析程式重複出現。
+     */
+    private static Artwork parseArtwork(JSONObject artworkJson)
+            throws Exception {
+
+        int id = artworkJson.getInt("id");
+
+        String title = getJsonString(
+                artworkJson, "title", "未提供作品名稱"
+        );
+
+        String artistTitle = getJsonString(
+                artworkJson, "artist_title", "未知作者"
+        );
+
+        String dateDisplay = getJsonString(
+                artworkJson, "date_display", "未提供年代"
+        );
+
+        String imageId = getJsonString(
+                artworkJson, "image_id", ""
+        );
+
+        boolean isPublicDomain =
+                artworkJson.optBoolean("is_public_domain", false);
+
+        Artwork artwork = new Artwork(
+                id, title, artistTitle, dateDisplay,
+                imageId, isPublicDomain
+        );
+
+        // 以下是搜尋或詳細資料可能會回傳的額外欄位。
+        artwork.artworkTypeTitle = getJsonString(
+                artworkJson, "artwork_type_title", "未提供"
+        );
+
+        artwork.description = getJsonString(
+                artworkJson, "description", "未提供"
+        );
+
+        artwork.dimensions = getJsonString(
+                artworkJson, "dimensions", "未提供"
+        );
+
+        artwork.placeOfOrigin = getJsonString(
+                artworkJson, "place_of_origin", "未提供"
+        );
+
+        artwork.artistDisplay = getJsonString(
+                artworkJson, "artist_display", "未提供"
+        );
+
+        return artwork;
+    }
+
+    /**
+     * 安全取得 JSON 字串。
+     *
+     * API 的部分欄位可能是 null，
+     * 因此先檢查欄位，再回傳預設文字。
      */
     private static String getJsonString(
             JSONObject jsonObject,
@@ -308,5 +570,23 @@ public class ArtworkApi {
         }
 
         return jsonObject.optString(key, defaultValue);
+    }
+
+    /**
+     * 統一處理錯誤訊息，並將錯誤回傳主執行緒。
+     */
+    private static void postError(
+            java.util.function.Consumer<String> errorCallback,
+            Exception e) {
+
+        String errorMessage = e.getMessage();
+
+        if (errorMessage == null) {
+            errorMessage = "發生未知錯誤";
+        }
+
+        final String finalErrorMessage = errorMessage;
+
+        mainHandler.post(() -> errorCallback.accept(finalErrorMessage));
     }
 }

@@ -14,6 +14,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.ArtDiscovery">
+
+        <!-- 藝術家搜尋頁面，不作為 App 啟動首頁 -->
+        <activity
+            android:name=".SearchActivity"
+            android:exported="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

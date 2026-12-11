@@ -1,6 +1,6 @@
-
 package com.example.artdiscovery;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.CountDownTimer;
 import android.graphics.Color;
@@ -22,9 +22,10 @@ import androidx.core.view.WindowInsetsCompat;
 public class MainActivity extends AppCompatActivity {
 
     // 宣告畫面元件
-    private Button btnLoadArtwork;
+    private Button btnLoadArtwork, btnOpenSearch;
     private TextView tvArtworkInfo;
     private WebView webArtwork;
+
 
     // 暫存目前取得的作品
     private ArtworkApi.Artwork currentArtwork;
@@ -73,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
         btnLoadArtwork = findViewById(R.id.btnLoadArtwork);
         tvArtworkInfo = findViewById(R.id.tvArtworkInfo);
         webArtwork = findViewById(R.id.webArtwork);
+        btnOpenSearch = findViewById(R.id.btnOpenSearch);
 
         // 記錄按鈕原本的顏色
         originalButtonTint = btnLoadArtwork.getBackgroundTintList();
@@ -127,6 +129,12 @@ public class MainActivity extends AppCompatActivity {
                     ).show();
                 }
             }
+        });
+
+        // 點擊搜尋按鈕，切換到藝術家搜尋頁面。
+        btnOpenSearch.setOnClickListener(v -> {
+            Intent intent = new Intent(MainActivity.this, SearchActivity.class);
+            startActivity(intent);
         });
 
         // 設定探索／揭曉共用按鈕
