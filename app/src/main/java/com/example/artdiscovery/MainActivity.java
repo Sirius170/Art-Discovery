@@ -74,6 +74,11 @@ public class MainActivity extends AppCompatActivity {
         // 設定圖片不超出 WebView 的顯示範圍。
         webSettings.setLoadsImagesAutomatically(true);
 
+        // 允許上下滑動
+        webArtwork.setVerticalScrollBarEnabled(true);
+        webArtwork.setHorizontalScrollBarEnabled(false);
+        
+
         // 讓網頁留在目前的 WebView 中開啟。
         webArtwork.setWebViewClient(new WebViewClient() {
 
