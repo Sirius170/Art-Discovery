@@ -52,6 +52,7 @@
         android:layout_marginTop="36dp" />
 
     <!-- 顯示 API 請求狀態與作品資料 -->
+    <!-- 顯示作品資訊，初始隱藏 -->
     <TextView
         android:id="@+id/tvArtworkInfo"
         android:layout_width="0dp"
@@ -59,9 +60,13 @@
         android:layout_marginTop="16dp"
         android:padding="8dp"
         android:textSize="16sp"
+        android:visibility="gone"
         app:layout_constraintTop_toBottomOf="@id/btnLoadArtwork"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
+
+
+
 
     <!-- 使用 WebView 顯示藝術作品圖片 -->
     <WebView
