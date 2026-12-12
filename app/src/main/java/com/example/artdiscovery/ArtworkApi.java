@@ -171,6 +171,54 @@ public class ArtworkApi {
 
 
     /**
+     * 取得 AIC 提供的作品類型清單。
+     */
+    public static void fetchArtworkTypes(ArtworkTypeCallback callback) {
+
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+
+            try {
+                String requestUrl = BASE_URL
+                        + "/artwork-types?limit=100&fields=id,title";
+
+                connection = openConnection(requestUrl);
+
+                String response = readResponse(connection);
+                JSONObject jsonObject = new JSONObject(response);
+                JSONArray dataArray = jsonObject.getJSONArray("data");
+
+                List<ArtworkType> artworkTypes = new ArrayList<>();
+
+                for (int i = 0; i < dataArray.length(); i++) {
+                    JSONObject typeJson = dataArray.getJSONObject(i);
+
+                    int id = typeJson.getInt("id");
+                    String title = getJsonString(
+                            typeJson, "title", "未提供類型名稱"
+                    );
+
+                    if (!title.isEmpty()) {
+                        artworkTypes.add(new ArtworkType(id, title));
+                    }
+                }
+
+                mainHandler.post(() -> callback.onSuccess(artworkTypes));
+
+            } catch (Exception e) {
+                postError(callback::onError, e);
+
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        });
+    }
+
+
+
+    /**
      * 單筆作品 Callback：
      * 用於隨機抽取作品時回傳一筆作品。
      *
@@ -382,6 +430,93 @@ public class ArtworkApi {
             }
         });
     }
+
+
+    /**
+     * 依照作品類型 ID 搜尋作品。
+     *
+     * 使用 artwork_type_id 進行精確篩選，
+     * 避免使用作品名稱或其他文字進行模糊比對。
+     */
+    public static void searchArtworksByTypeId(
+            int artworkTypeId,
+            ListCallback callback) {
+
+        executor.execute(() -> {
+            HttpURLConnection connection = null;
+
+            try {
+                JSONObject termObject = new JSONObject();
+                termObject.put("artwork_type_id", artworkTypeId);
+
+                JSONObject queryObject = new JSONObject();
+                queryObject.put("term", termObject);
+
+                JSONObject paramsObject = new JSONObject();
+                paramsObject.put("query", queryObject);
+                paramsObject.put("size", 30);
+                paramsObject.put(
+                        "fields",
+                        "id,title,artist_title,date_display,image_id,"
+                                + "is_public_domain,artwork_type_title"
+                );
+
+                String encodedParams = URLEncoder.encode(
+                        paramsObject.toString(), "UTF-8"
+                );
+
+                String requestUrl = BASE_URL
+                        + "/artworks/search?params=" + encodedParams;
+
+                connection = openConnection(requestUrl);
+
+                String response = readResponse(connection);
+                JSONObject jsonObject = new JSONObject(response);
+                JSONArray dataArray = jsonObject.getJSONArray("data");
+
+                List<Artwork> artworks = new ArrayList<>();
+
+                for (int i = 0; i < dataArray.length(); i++) {
+                    JSONObject artworkJson = dataArray.getJSONObject(i);
+                    artworks.add(parseArtwork(artworkJson));
+                }
+
+                mainHandler.post(() -> callback.onSuccess(artworks));
+
+            } catch (Exception e) {
+                postError(callback::onError, e);
+
+            } finally {
+                if (connection != null) {
+                    connection.disconnect();
+                }
+            }
+        });
+    }
+
+
+    /**
+     * ArtworkType 類別：
+     * 保存作品類型的 ID 與名稱。
+     */
+    public static class ArtworkType {
+        public int id;
+        public String title;
+
+        public ArtworkType(int id, String title) {
+            this.id = id;
+            this.title = title;
+        }
+    }
+
+    /**
+     * 回傳作品類型清單的 Callback。
+     */
+    public interface ArtworkTypeCallback {
+        void onSuccess(List<ArtworkType> artworkTypes);
+        void onError(String errorMessage);
+    }
+
 
     /**
      * 依照作品 ID 取得單件作品的詳細資料。
