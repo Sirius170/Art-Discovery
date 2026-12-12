@@ -1,3 +1,4 @@
+
 package com.example.artdiscovery;
 
 import android.content.Intent;
@@ -14,6 +15,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -25,7 +28,6 @@ public class MainActivity extends AppCompatActivity {
     private Button btnLoadArtwork, btnOpenSearch;
     private TextView tvArtworkInfo;
     private WebView webArtwork;
-
 
     // 暫存目前取得的作品
     private ArtworkApi.Artwork currentArtwork;
@@ -131,7 +133,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // 點擊搜尋按鈕，切換到藝術家搜尋頁面。
+        // 點擊搜尋按鈕，切換到藝術家搜尋頁面
         btnOpenSearch.setOnClickListener(v -> {
             Intent intent = new Intent(MainActivity.this, SearchActivity.class);
             startActivity(intent);
@@ -150,15 +152,66 @@ public class MainActivity extends AppCompatActivity {
 
             } else {
 
-                // 尚未探索，或已經揭曉完成
                 // 開始探索下一件作品
                 loadRandomArtwork();
             }
         });
     }
 
+    // 切換成作品探索畫面
+    private void showArtworkMode() {
+
+        // 暫時隱藏藝術家探索按鈕
+        btnOpenSearch.setVisibility(View.GONE);
+
+        // 讓探索作品按鈕延伸到整個內容區域
+        ConstraintLayout.LayoutParams params =
+                (ConstraintLayout.LayoutParams) btnLoadArtwork.getLayoutParams();
+
+        params.width = 0;
+
+        // 左右兩側都連接到父版面
+        params.startToStart = ConstraintSet.PARENT_ID;
+        params.endToEnd = ConstraintSet.PARENT_ID;
+
+        // 清除原本連接藝術家探索按鈕的限制
+        params.endToStart = ConstraintSet.UNSET;
+
+        // 取消原本兩顆按鈕的間距
+        params.setMarginEnd(0);
+
+        btnLoadArtwork.setLayoutParams(params);
+    }
+
+    // 恢復首頁的兩顆並排按鈕
+    private void showHomeMode() {
+
+        // 顯示藝術家探索按鈕
+        btnOpenSearch.setVisibility(View.VISIBLE);
+
+        // 恢復探索作品按鈕原本的左右限制
+        ConstraintLayout.LayoutParams params =
+                (ConstraintLayout.LayoutParams) btnLoadArtwork.getLayoutParams();
+
+        params.width = 0;
+
+        params.startToStart = ConstraintSet.PARENT_ID;
+        params.endToEnd = ConstraintSet.UNSET;
+        params.endToStart = R.id.btnOpenSearch;
+
+        // 恢復兩顆按鈕之間的間距
+        params.setMarginEnd(
+                (int) (6 * getResources().getDisplayMetrics().density + 0.5f)
+        );
+
+        btnLoadArtwork.setLayoutParams(params);
+    }
+
     // 取得隨機藝術作品
     private void loadRandomArtwork() {
+
+        // 切換成作品探索畫面
+        showArtworkMode();
 
         // 清除上一件作品資料
         currentArtwork = null;
@@ -202,7 +255,12 @@ public class MainActivity extends AppCompatActivity {
                     );
 
                     btnLoadArtwork.setEnabled(true);
+
                     currentArtwork = null;
+
+                    // 發生錯誤時恢復首頁按鈕
+                    showHomeMode();
+
                     return;
                 }
 
@@ -231,6 +289,9 @@ public class MainActivity extends AppCompatActivity {
                 btnLoadArtwork.setText("探索一件藝術作品");
                 btnLoadArtwork.setBackgroundTintList(originalButtonTint);
                 btnLoadArtwork.setEnabled(true);
+
+                // 發生錯誤時恢復首頁按鈕
+                showHomeMode();
             }
         });
     }
@@ -282,16 +343,28 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onFinish() {
 
-                // 倒數結束，恢復探索按鈕
-                btnLoadArtwork.setText("探索一件藝術作品");
+                // 清除上一件作品資料
+                currentArtwork = null;
 
-                // 恢復原本按鈕顏色
-                btnLoadArtwork.setBackgroundTintList(
-                        originalButtonTint
-                );
+                // 重設作品狀態
+                imageReady = false;
+                answerRevealed = false;
+
+                // 隱藏上一件作品資訊
+                tvArtworkInfo.setVisibility(View.GONE);
+
+                // 清除上一件作品圖片
+                webArtwork.loadUrl("about:blank");
+
+                // 恢復原本按鈕文字與顏色
+                btnLoadArtwork.setText("探索一件藝術作品");
+                btnLoadArtwork.setBackgroundTintList(originalButtonTint);
 
                 // 重新啟用按鈕
                 btnLoadArtwork.setEnabled(true);
+
+                // 恢復首頁的兩顆並排按鈕
+                showHomeMode();
 
                 revealTimer = null;
             }
