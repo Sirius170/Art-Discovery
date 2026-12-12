@@ -150,7 +150,7 @@
             android:textSize="17sp"
             android:textStyle="bold" />
 
-        <!-- 次要功能按鈕列：搜尋與分類 / 我的收藏 -->
+        <!-- 次要功能按鈕列：藝術家搜尋 / 我的收藏 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -164,7 +164,7 @@
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:backgroundTint="#415A77"
-                android:text="🔍 搜尋與分類"
+                android:text="🔍 藝術家搜尋"
                 android:textColor="#FFFFFF"
                 android:textSize="15sp" />
 
@@ -180,5 +180,8 @@
                 android:textSize="15sp" />
         </LinearLayout>
 
-    </LinearLayout>
-</ScrollView>
+        <!-- 作品類型分類入口 -->
+        <Button
+            android:id="@+id/btnOpenCategory"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"

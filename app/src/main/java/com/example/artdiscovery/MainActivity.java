@@ -37,6 +37,7 @@ public class MainActivity extends AppCompatActivity {
     private Button btnOpenBlindBox;
     private Button btnSearch;
     private Button btnFavorites;
+    private Button btnOpenCategory;
 
     private boolean isEnglish = false;
 
@@ -85,6 +86,7 @@ public class MainActivity extends AppCompatActivity {
         btnOpenBlindBox = findViewById(R.id.btnOpenBlindBox);
         btnSearch = findViewById(R.id.btnSearch);
         btnFavorites = findViewById(R.id.btnFavorites);
+        btnOpenCategory = findViewById(R.id.btnOpenCategory);
     }
 
     private void loadLanguagePreference() {
@@ -105,8 +107,9 @@ public class MainActivity extends AppCompatActivity {
             tvDailyTitle.setText("Loading today's pick...");
             tvDailyArtist.setText("Tap to view artwork details");
             btnOpenBlindBox.setText("🎁 Open Today's Blind Box");
-            btnSearch.setText("🔍 Search & Filter");
+            btnSearch.setText("🔍 Search Artists");
             btnFavorites.setText("❤️ My Favorites");
+            btnOpenCategory.setText("🏷️ Categories");
         } else {
             btnToggleLang.setText("EN");
             tvAppSubtitle.setText("藝術盲盒｜探索世界各地的經典作品");
@@ -114,8 +117,9 @@ public class MainActivity extends AppCompatActivity {
             tvDailyTitle.setText("今日推薦作品載入中...");
             tvDailyArtist.setText("點擊查看作品詳細資訊");
             btnOpenBlindBox.setText("🎁 開啟今日藝術盲盒");
-            btnSearch.setText("🔍 搜尋與分類");
+            btnSearch.setText("🔍 藝術家搜尋");
             btnFavorites.setText("❤️ 我的收藏");
+            btnOpenCategory.setText("🏷️ 作品類型分類");
         }
     }
 
@@ -145,12 +149,17 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnSearch.setOnClickListener(v -> {
-            String msg = isEnglish ? "Opening: Search & Filter" : "即將前往：搜尋與分類";
-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+            Intent intent = new Intent(MainActivity.this, SearchActivity.class);
+            startActivity(intent);
         });
 
         btnFavorites.setOnClickListener(v -> {
             Intent intent = new Intent(MainActivity.this, FavoriteActivity.class);
+            startActivity(intent);
+        });
+
+        btnOpenCategory.setOnClickListener(v -> {
+            Intent intent = new Intent(MainActivity.this, CategoryActivity.class);
             startActivity(intent);
         });
     }
