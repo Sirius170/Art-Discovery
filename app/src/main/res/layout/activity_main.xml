@@ -98,14 +98,34 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <ImageView
-                    android:id="@+id/ivDailyArtwork"
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="200dp"
-                    android:background="#E5E5E5"
-                    android:contentDescription="每日推薦藝術作品"
-                    android:scaleType="centerInside"
-                    android:src="@android:drawable/ic_menu_gallery" />
+                    android:layout_height="200dp">
+
+                    <ImageView
+                        android:id="@+id/ivDailyArtwork"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="#E5E5E5"
+                        android:contentDescription="每日推薦藝術作品"
+                        android:scaleType="centerCrop"
+                        android:src="@android:drawable/ic_menu_gallery" />
+
+                    <Button
+                        android:id="@+id/btnFavoriteDaily"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="10dp"
+                        android:backgroundTint="#E63946"
+                        android:minHeight="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="❤️ 收藏"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </FrameLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -150,7 +170,7 @@
             android:textSize="17sp"
             android:textStyle="bold" />
 
-        <!-- 次要功能按鈕列：搜尋與分類 / 我的收藏 -->
+        <!-- 次要功能按鈕列：藝術家搜尋 / 我的收藏 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -164,7 +184,7 @@
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:backgroundTint="#415A77"
-                android:text="🔍 搜尋與分類"
+                android:text="🔍 藝術家搜尋"
                 android:textColor="#FFFFFF"
                 android:textSize="15sp" />
 
@@ -179,6 +199,17 @@
                 android:textColor="#FFFFFF"
                 android:textSize="15sp" />
         </LinearLayout>
+
+        <!-- 作品類型分類入口 -->
+        <Button
+            android:id="@+id/btnOpenCategory"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="#3D5A80"
+            android:text="🏷️ 作品類型分類"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
 
     </LinearLayout>
 </ScrollView>

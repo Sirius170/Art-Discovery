@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "520254523513",
+    "project_id": "artdiscovery-7530b",
+    "storage_bucket": "artdiscovery-7530b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:520254523513:android:27559673669ccbbef92ca8",
+        "android_client_info": {
+          "package_name": "com.example.artdiscovery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKGu69ArgqO8k8HdIlLpUMbBeKLAIypjM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
