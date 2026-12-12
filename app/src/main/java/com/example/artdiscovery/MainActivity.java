@@ -2,9 +2,16 @@ package com.example.artdiscovery;
 
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
-import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -13,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.cardview.widget.CardView;
 
 import com.example.artdiscovery.firebase.FavoriteManager;
+import com.example.artdiscovery.model.Artwork;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -20,10 +28,13 @@ import java.util.Locale;
 
 public class MainActivity extends AppCompatActivity {
 
-    private static final String TAG = "MainActivity";
-
     public static final String PREF_NAME = "AppSettings";
     public static final String KEY_IS_ENGLISH = "is_english";
+
+    private static final int COLOR_ACTIVE_FAVORITE = Color.parseColor("#E63946");
+    private static final int COLOR_SAVED_GRAY = Color.parseColor("#ADB5BD");
+    private static final int COLOR_TEXT_WHITE = Color.parseColor("#FFFFFF");
+    private static final int COLOR_TEXT_SAVED = Color.parseColor("#495057");
 
     private TextView tvAppSubtitle;
     private TextView tvDailySectionTitle;
@@ -31,6 +42,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView tvDailyTitle;
     private TextView tvDailyArtist;
     private ImageView ivDailyArtwork;
+    private WebView webDailyArtwork;
+    private Button btnFavoriteDaily;
     private CardView cardDailyArtwork;
 
     private Button btnToggleLang;
@@ -39,6 +52,10 @@ public class MainActivity extends AppCompatActivity {
     private Button btnFavorites;
     private Button btnOpenCategory;
 
+    private FavoriteManager favoriteManager;
+    private ArtworkApi.Artwork dailyArtwork;
+    private Artwork dailyModelArtwork;
+    private boolean isDailySaved = false;
     private boolean isEnglish = false;
 
     @Override
@@ -46,32 +63,38 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
+        favoriteManager = new FavoriteManager(this);
+
         initViews();
         loadLanguagePreference();
         setupDailyDate();
         updateLanguageUI();
         setupListeners();
-
-        // Day 3 Firestore 連線測試（驗證成功後可註解或移除）
-        //runFirestoreConnectionTest();
+        loadDailyArtworkFromApi();
     }
 
-    /*private void runFirestoreConnectionTest() {
-        FavoriteManager favoriteManager = new FavoriteManager(this);
-        favoriteManager.testConnection(new FavoriteManager.ConnectionCallback() {
-            @Override
-            public void onSuccess(String message) {
-                Log.d(TAG, message);
-                Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
-            }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadLanguagePreference();
+        updateLanguageUI();
+        if (dailyModelArtwork != null) {
+            refreshDailyFavoriteState(dailyModelArtwork.getId());
+        }
+    }
 
-            @Override
-            public void onFailure(String errorMessage) {
-                Log.e(TAG, errorMessage);
-                Toast.makeText(MainActivity.this, errorMessage, Toast.LENGTH_LONG).show();
+    @Override
+    protected void onDestroy() {
+        if (webDailyArtwork != null) {
+            try {
+                webDailyArtwork.stopLoading();
+                webDailyArtwork.destroy();
+            } catch (Exception ignored) {
             }
-        });
-    }*/
+            webDailyArtwork = null;
+        }
+        super.onDestroy();
+    }
 
     private void initViews() {
         tvAppSubtitle = findViewById(R.id.tvAppSubtitle);
@@ -80,6 +103,7 @@ public class MainActivity extends AppCompatActivity {
         tvDailyTitle = findViewById(R.id.tvDailyTitle);
         tvDailyArtist = findViewById(R.id.tvDailyArtist);
         ivDailyArtwork = findViewById(R.id.ivDailyArtwork);
+        btnFavoriteDaily = findViewById(R.id.btnFavoriteDaily);
         cardDailyArtwork = findViewById(R.id.cardDailyArtwork);
 
         btnToggleLang = findViewById(R.id.btnToggleLang);
@@ -87,6 +111,31 @@ public class MainActivity extends AppCompatActivity {
         btnSearch = findViewById(R.id.btnSearch);
         btnFavorites = findViewById(R.id.btnFavorites);
         btnOpenCategory = findViewById(R.id.btnOpenCategory);
+
+        if (ivDailyArtwork != null) {
+            ivDailyArtwork.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            ivDailyArtwork.setImageResource(android.R.drawable.ic_menu_gallery);
+
+            if (ivDailyArtwork.getParent() instanceof ViewGroup) {
+                ViewGroup parentGroup = (ViewGroup) ivDailyArtwork.getParent();
+                int ivIndex = parentGroup.indexOfChild(ivDailyArtwork);
+
+                webDailyArtwork = new WebView(this);
+                webDailyArtwork.setLayoutParams(new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                WebSettings settings = webDailyArtwork.getSettings();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                settings.setLoadWithOverviewMode(true);
+                settings.setUseWideViewPort(true);
+                settings.setLoadsImagesAutomatically(true);
+                webDailyArtwork.setVerticalScrollBarEnabled(false);
+                webDailyArtwork.setHorizontalScrollBarEnabled(false);
+                webDailyArtwork.setVisibility(View.GONE);
+
+                parentGroup.addView(webDailyArtwork, ivIndex + 1);
+            }
+        }
     }
 
     private void loadLanguagePreference() {
@@ -104,8 +153,6 @@ public class MainActivity extends AppCompatActivity {
             btnToggleLang.setText("中文");
             tvAppSubtitle.setText("Art Blind Box | Explore Classic Masterpieces");
             tvDailySectionTitle.setText("Daily Art Pick");
-            tvDailyTitle.setText("Loading today's pick...");
-            tvDailyArtist.setText("Tap to view artwork details");
             btnOpenBlindBox.setText("🎁 Open Today's Blind Box");
             btnSearch.setText("🔍 Search Artists");
             btnFavorites.setText("❤️ My Favorites");
@@ -114,13 +161,106 @@ public class MainActivity extends AppCompatActivity {
             btnToggleLang.setText("EN");
             tvAppSubtitle.setText("藝術盲盒｜探索世界各地的經典作品");
             tvDailySectionTitle.setText("每日藝術推薦");
-            tvDailyTitle.setText("今日推薦作品載入中...");
-            tvDailyArtist.setText("點擊查看作品詳細資訊");
             btnOpenBlindBox.setText("🎁 開啟今日藝術盲盒");
             btnSearch.setText("🔍 藝術家搜尋");
             btnFavorites.setText("❤️ 我的收藏");
             btnOpenCategory.setText("🏷️ 作品類型分類");
         }
+
+        if (dailyArtwork != null) {
+            tvDailyTitle.setText(dailyArtwork.title);
+            tvDailyArtist.setText(dailyArtwork.artistTitle + " (" + dailyArtwork.dateDisplay + ")");
+        } else {
+            tvDailyTitle.setText(isEnglish ? "Loading today's pick..." : "今日推薦作品載入中...");
+            tvDailyArtist.setText(isEnglish ? "Tap to view artwork details" : "點擊查看作品詳細資訊");
+        }
+
+        updateDailyFavoriteButtonUI();
+    }
+
+    private void updateDailyFavoriteButtonUI() {
+        if (dailyModelArtwork == null) {
+            btnFavoriteDaily.setEnabled(false);
+            btnFavoriteDaily.setBackgroundTintList(ColorStateList.valueOf(COLOR_SAVED_GRAY));
+            btnFavoriteDaily.setTextColor(COLOR_TEXT_SAVED);
+            btnFavoriteDaily.setText(isEnglish ? "❤️ Save" : "❤️ 收藏");
+            return;
+        }
+
+        if (isDailySaved) {
+            btnFavoriteDaily.setEnabled(false);
+            btnFavoriteDaily.setBackgroundTintList(ColorStateList.valueOf(COLOR_SAVED_GRAY));
+            btnFavoriteDaily.setTextColor(COLOR_TEXT_SAVED);
+            btnFavoriteDaily.setText(isEnglish ? "✓ Saved" : "✓ 已收藏");
+        } else {
+            btnFavoriteDaily.setEnabled(true);
+            btnFavoriteDaily.setBackgroundTintList(ColorStateList.valueOf(COLOR_ACTIVE_FAVORITE));
+            btnFavoriteDaily.setTextColor(COLOR_TEXT_WHITE);
+            btnFavoriteDaily.setText(isEnglish ? "❤️ Save" : "❤️ 收藏");
+        }
+    }
+
+    private void loadDailyArtworkFromApi() {
+        dailyModelArtwork = null;
+        isDailySaved = false;
+        updateDailyFavoriteButtonUI();
+
+        ArtworkApi.fetchRandomArtwork(new ArtworkApi.Callback() {
+            @Override
+            public void onSuccess(ArtworkApi.Artwork artwork) {
+                if (isFinishing()) return;
+                dailyArtwork = artwork;
+                dailyModelArtwork = Artwork.fromApiArtwork(artwork);
+                isDailySaved = false;
+                updateLanguageUI();
+
+                if (dailyModelArtwork != null) {
+                    refreshDailyFavoriteState(dailyModelArtwork.getId());
+                }
+
+                if (webDailyArtwork != null && artwork.imageId != null && !artwork.imageId.trim().isEmpty()) {
+                    ivDailyArtwork.setVisibility(View.GONE);
+                    webDailyArtwork.setVisibility(View.VISIBLE);
+                    String imageUrl = "https://www.artic.edu/iiif/2/"
+                            + artwork.imageId.trim() + "/full/843,/0/default.jpg";
+                    webDailyArtwork.loadUrl(imageUrl);
+                } else {
+                    if (webDailyArtwork != null) {
+                        webDailyArtwork.setVisibility(View.GONE);
+                    }
+                    ivDailyArtwork.setVisibility(View.VISIBLE);
+                    ivDailyArtwork.setImageResource(android.R.drawable.ic_menu_gallery);
+                }
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                if (isFinishing()) return;
+                tvDailyTitle.setText(isEnglish ? "Unable to load pick" : "無法載入推薦作品");
+                tvDailyArtist.setText(isEnglish ? "Tap to retry" : "點擊重新載入");
+                updateDailyFavoriteButtonUI();
+            }
+        });
+    }
+
+    private void refreshDailyFavoriteState(String artworkId) {
+        if (artworkId == null || artworkId.isEmpty()) {
+            return;
+        }
+        favoriteManager.isFavorite(artworkId, new FavoriteManager.CheckFavoriteCallback() {
+            @Override
+            public void onResult(boolean isFavorite) {
+                if (isFinishing()) return;
+                if (dailyModelArtwork != null && artworkId.equals(dailyModelArtwork.getId())) {
+                    isDailySaved = isFavorite;
+                    updateDailyFavoriteButtonUI();
+                }
+            }
+
+            @Override
+            public void onFailure(String errorMessage) {
+            }
+        });
     }
 
     private void setupDailyDate() {
@@ -138,9 +278,47 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
         });
 
+        btnFavoriteDaily.setOnClickListener(v -> {
+            if (dailyModelArtwork == null || isDailySaved) {
+                return;
+            }
+            btnFavoriteDaily.setEnabled(false);
+
+            favoriteManager.addFavorite(dailyModelArtwork, new FavoriteManager.ActionCallback() {
+                @Override
+                public void onSuccess() {
+                    if (isFinishing()) return;
+                    isDailySaved = true;
+                    updateDailyFavoriteButtonUI();
+                    Toast.makeText(
+                            MainActivity.this,
+                            isEnglish ? "Saved to favorites!" : "已加入收藏！",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+
+                @Override
+                public void onFailure(String errorMessage) {
+                    if (isFinishing()) return;
+                    isDailySaved = false;
+                    updateDailyFavoriteButtonUI();
+                    Toast.makeText(
+                            MainActivity.this,
+                            (isEnglish ? "Failed: " : "收藏失敗：") + errorMessage,
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+            });
+        });
+
         cardDailyArtwork.setOnClickListener(v -> {
-            String msg = isEnglish ? "Daily Pick Details (Coming Soon)" : "每日推薦詳情（開發中）";
-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+            if (dailyArtwork == null) {
+                loadDailyArtworkFromApi();
+                return;
+            }
+            String url = "https://www.artic.edu/artworks/" + dailyArtwork.id;
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            startActivity(intent);
         });
 
         btnOpenBlindBox.setOnClickListener(v -> {

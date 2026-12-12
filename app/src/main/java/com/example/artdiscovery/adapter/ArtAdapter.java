@@ -6,7 +6,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.ImageButton;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.example.artdiscovery.R;
@@ -39,6 +38,9 @@ public class ArtAdapter extends BaseAdapter {
 
     @Override
     public Object getItem(int position) {
+        if (artworks == null || position < 0 || position >= artworks.size()) {
+            return null;
+        }
         return artworks.get(position);
     }
 
@@ -53,7 +55,6 @@ public class ArtAdapter extends BaseAdapter {
         if (convertView == null) {
             convertView = LayoutInflater.from(context).inflate(R.layout.item_artwork, parent, false);
             holder = new ViewHolder();
-            holder.ivArtwork = convertView.findViewById(R.id.ivItemArtwork);
             holder.tvTitle = convertView.findViewById(R.id.tvItemTitle);
             holder.tvArtist = convertView.findViewById(R.id.tvItemArtist);
             holder.tvDate = convertView.findViewById(R.id.tvItemDate);
@@ -64,21 +65,20 @@ public class ArtAdapter extends BaseAdapter {
         }
 
         Artwork item = artworks.get(position);
-        holder.tvTitle.setText(item.getTitle() != null ? item.getTitle() : "");
-        holder.tvArtist.setText(item.getArtist() != null ? item.getArtist() : "");
-        holder.tvDate.setText(item.getDateDisplay() != null ? item.getDateDisplay() : "");
-        holder.ivArtwork.setImageResource(android.R.drawable.ic_menu_gallery);
+        if (item != null) {
+            holder.tvTitle.setText(item.getTitle() != null ? item.getTitle() : "");
+            holder.tvArtist.setText(item.getArtist() != null ? item.getArtist() : "");
+            holder.tvDate.setText(item.getDateDisplay() != null ? item.getDateDisplay() : "");
+        }
 
-        // Day 7 串接圖片載入庫（例如 Glide）後，可在此依據 item.getImageUrl() 載入縮圖
-
-        if (showDeleteButton) {
+        if (showDeleteButton && holder.btnRemove != null) {
             holder.btnRemove.setVisibility(View.VISIBLE);
             holder.btnRemove.setOnClickListener(v -> {
                 if (removeListener != null) {
                     removeListener.onRemoveClick(item, position);
                 }
             });
-        } else {
+        } else if (holder.btnRemove != null) {
             holder.btnRemove.setVisibility(View.GONE);
             holder.btnRemove.setOnClickListener(null);
         }
@@ -87,7 +87,6 @@ public class ArtAdapter extends BaseAdapter {
     }
 
     private static class ViewHolder {
-        ImageView ivArtwork;
         TextView tvTitle;
         TextView tvArtist;
         TextView tvDate;

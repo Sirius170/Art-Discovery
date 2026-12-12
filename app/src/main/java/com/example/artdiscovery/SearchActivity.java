@@ -1,6 +1,8 @@
 package com.example.artdiscovery;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Html;
@@ -18,6 +20,9 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.artdiscovery.firebase.FavoriteManager;
+import com.example.artdiscovery.model.Artwork;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -28,9 +33,16 @@ import java.util.List;
  */
 public class SearchActivity extends AppCompatActivity {
 
+    private static final int COLOR_ACTIVE_FAVORITE = Color.parseColor("#E63946");
+    private static final int COLOR_SAVED_GRAY = Color.parseColor("#ADB5BD");
+    private static final int COLOR_TEXT_WHITE = Color.parseColor("#FFFFFF");
+    private static final int COLOR_TEXT_SAVED = Color.parseColor("#495057");
+
     private Button btnHome, btnBackToArtists;
     private TextView tvPageTitle, tvSearchStatus;
     private ListView lvSearchResults;
+
+    private FavoriteManager favoriteManager;
 
     private final List<ArtworkApi.Artist> artistList = new ArrayList<>();
     private final List<ArtworkApi.Artwork> artworkList = new ArrayList<>();
@@ -44,6 +56,8 @@ public class SearchActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_search);
+
+        favoriteManager = new FavoriteManager(this);
 
         btnHome = findViewById(R.id.btnHome);
         btnBackToArtists = findViewById(R.id.btnBackToArtists);
@@ -87,6 +101,7 @@ public class SearchActivity extends AppCompatActivity {
         ArtworkApi.fetchArtists(new ArtworkApi.ArtistCallback() {
             @Override
             public void onSuccess(List<ArtworkApi.Artist> results) {
+                if (isFinishing()) return;
                 artistList.clear();
                 artistList.addAll(results);
 
@@ -112,6 +127,7 @@ public class SearchActivity extends AppCompatActivity {
 
             @Override
             public void onError(String errorMessage) {
+                if (isFinishing()) return;
                 tvSearchStatus.setText("載入藝術家失敗：\n" + errorMessage);
                 Toast.makeText(SearchActivity.this,
                         "無法載入藝術家清單", Toast.LENGTH_SHORT).show();
@@ -133,13 +149,14 @@ public class SearchActivity extends AppCompatActivity {
                 new ArtworkApi.ListCallback() {
                     @Override
                     public void onSuccess(List<ArtworkApi.Artwork> results) {
+                        if (isFinishing()) return;
                         artworkList.clear();
                         artworkList.addAll(results);
                         displayItems.clear();
                         for (ArtworkApi.Artwork artwork : results) {
                             displayItems.add(
                                     artwork.title + "\n作者：" + artwork.artistTitle
-                                            + "　年代：" + artwork.dateDisplay
+                                            + " 年代：" + artwork.dateDisplay
                             );
                         }
                         listAdapter.notifyDataSetChanged();
@@ -152,12 +169,13 @@ public class SearchActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String errorMessage) {
+                        if (isFinishing()) return;
                         tvSearchStatus.setText("載入作品失敗：\n" + errorMessage);
                     }
                 });
     }
 
-    /** 顯示作品圖片、作品描述與美術館官方作品頁面連結。 */
+    /** 顯示作品圖片、作品描述、收藏操作與美術館官方作品頁面連結。 */
     private void showArtworkDetails(ArtworkApi.Artwork artwork) {
         tvSearchStatus.setText("正在讀取作品詳細資料...");
 
@@ -165,6 +183,7 @@ public class SearchActivity extends AppCompatActivity {
                 new ArtworkApi.DetailCallback() {
                     @Override
                     public void onSuccess(ArtworkApi.Artwork detail) {
+                        if (isFinishing()) return;
                         LinearLayout content = new LinearLayout(SearchActivity.this);
                         content.setOrientation(LinearLayout.VERTICAL);
                         content.setPadding(24, 8, 24, 8);
@@ -217,6 +236,48 @@ public class SearchActivity extends AppCompatActivity {
                         ScrollView scrollView = new ScrollView(SearchActivity.this);
                         scrollView.addView(content);
 
+                        Artwork favArtwork = Artwork.fromApiArtwork(detail);
+                        Button favoriteButton = new Button(SearchActivity.this);
+                        favoriteButton.setEnabled(false);
+                        setFavoriteButtonStyle(favoriteButton, false);
+
+                        if (favArtwork != null) {
+                            favoriteManager.isFavorite(favArtwork.getId(), new FavoriteManager.CheckFavoriteCallback() {
+                                @Override
+                                public void onResult(boolean isFavorite) {
+                                    if (isFinishing()) return;
+                                    setFavoriteButtonStyle(favoriteButton, isFavorite);
+                                }
+
+                                @Override
+                                public void onFailure(String errorMessage) {
+                                    if (isFinishing()) return;
+                                    setFavoriteButtonStyle(favoriteButton, false);
+                                }
+                            });
+
+                            favoriteButton.setOnClickListener(v -> {
+                                favoriteButton.setEnabled(false);
+                                favoriteManager.addFavorite(favArtwork, new FavoriteManager.ActionCallback() {
+                                    @Override
+                                    public void onSuccess() {
+                                        if (isFinishing()) return;
+                                        setFavoriteButtonStyle(favoriteButton, true);
+                                        Toast.makeText(SearchActivity.this,
+                                                "已加入收藏！", Toast.LENGTH_SHORT).show();
+                                    }
+
+                                    @Override
+                                    public void onFailure(String errorMessage) {
+                                        if (isFinishing()) return;
+                                        setFavoriteButtonStyle(favoriteButton, false);
+                                        Toast.makeText(SearchActivity.this,
+                                                "收藏失敗：" + errorMessage, Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                            });
+                        }
+
                         String artworkPage = "https://www.artic.edu/artworks/" + detail.id;
                         Button linkButton = new Button(SearchActivity.this);
                         linkButton.setText("前往美術館官方作品頁面");
@@ -228,7 +289,8 @@ public class SearchActivity extends AppCompatActivity {
                         LinearLayout dialogLayout = new LinearLayout(SearchActivity.this);
                         dialogLayout.setOrientation(LinearLayout.VERTICAL);
                         dialogLayout.addView(scrollView, new LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(430)));
+                                LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(380)));
+                        dialogLayout.addView(favoriteButton);
                         dialogLayout.addView(linkButton);
 
                         new AlertDialog.Builder(SearchActivity.this)
@@ -242,11 +304,26 @@ public class SearchActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(String errorMessage) {
+                        if (isFinishing()) return;
                         tvSearchStatus.setText("讀取詳細資料失敗：" + errorMessage);
                         Toast.makeText(SearchActivity.this,
                                 "無法取得作品詳細資料", Toast.LENGTH_SHORT).show();
                     }
                 });
+    }
+
+    private void setFavoriteButtonStyle(Button button, boolean isSaved) {
+        if (isSaved) {
+            button.setEnabled(false);
+            button.setBackgroundTintList(ColorStateList.valueOf(COLOR_SAVED_GRAY));
+            button.setTextColor(COLOR_TEXT_SAVED);
+            button.setText("✓ 已收藏");
+        } else {
+            button.setEnabled(true);
+            button.setBackgroundTintList(ColorStateList.valueOf(COLOR_ACTIVE_FAVORITE));
+            button.setTextColor(COLOR_TEXT_WHITE);
+            button.setText("❤️ 加入收藏");
+        }
     }
 
     private int dpToPx(int dp) {

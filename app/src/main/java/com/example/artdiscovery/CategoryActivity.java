@@ -1,7 +1,8 @@
-
 package com.example.artdiscovery;
 
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Html;
@@ -19,6 +20,9 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.artdiscovery.firebase.FavoriteManager;
+import com.example.artdiscovery.model.Artwork;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -29,9 +33,16 @@ import java.util.List;
  */
 public class CategoryActivity extends AppCompatActivity {
 
+    private static final int COLOR_ACTIVE_FAVORITE = Color.parseColor("#E63946");
+    private static final int COLOR_SAVED_GRAY = Color.parseColor("#ADB5BD");
+    private static final int COLOR_TEXT_WHITE = Color.parseColor("#FFFFFF");
+    private static final int COLOR_TEXT_SAVED = Color.parseColor("#495057");
+
     private Button btnHome, btnBackToCategories;
     private TextView tvPageTitle, tvCategoryStatus;
     private ListView lvCategoryResults;
+
+    private FavoriteManager favoriteManager;
 
     private final List<ArtworkApi.ArtworkType> typeList =
             new ArrayList<>();
@@ -52,6 +63,8 @@ public class CategoryActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_category);
+
+        favoriteManager = new FavoriteManager(this);
 
         btnHome = findViewById(R.id.btnCategoryHome);
         btnBackToCategories = findViewById(R.id.btnBackToCategories);
@@ -269,7 +282,7 @@ public class CategoryActivity extends AppCompatActivity {
     }
 
     /**
-     * 顯示作品圖片、詳細資料、作品描述
+     * 顯示作品圖片、詳細資料、作品描述、收藏操作
      * 與美術館官方作品頁面連結。
      */
     private void showArtworkDetails(ArtworkApi.Artwork artwork) {
@@ -285,7 +298,6 @@ public class CategoryActivity extends AppCompatActivity {
 
                         if (isFinishing()) return;
 
-                        // 建立垂直排列的內容區域
                         LinearLayout content = new LinearLayout(
                                 CategoryActivity.this
                         );
@@ -296,7 +308,6 @@ public class CategoryActivity extends AppCompatActivity {
                                 dpToPx(16), dpToPx(8)
                         );
 
-                        // 建立 WebView 顯示作品圖片
                         WebView artworkImage = new WebView(
                                 CategoryActivity.this
                         );
@@ -318,7 +329,6 @@ public class CategoryActivity extends AppCompatActivity {
                         artworkImage.setVerticalScrollBarEnabled(false);
                         artworkImage.setHorizontalScrollBarEnabled(false);
 
-                        // 判斷作品是否有圖片
                         if (detail.imageId != null
                                 && !detail.imageId.isEmpty()) {
 
@@ -342,7 +352,6 @@ public class CategoryActivity extends AppCompatActivity {
 
                         content.addView(artworkImage);
 
-                        // 建立作品基本資料
                         TextView detailsText = new TextView(
                                 CategoryActivity.this
                         );
@@ -366,7 +375,6 @@ public class CategoryActivity extends AppCompatActivity {
                         detailsText.setText(plainDetails);
                         content.addView(detailsText);
 
-                        // 顯示作品描述
                         TextView descriptionText = new TextView(
                                 CategoryActivity.this
                         );
@@ -384,19 +392,58 @@ public class CategoryActivity extends AppCompatActivity {
 
                         content.addView(descriptionText);
 
-                        // 加入 ScrollView，讓詳細資料可以上下滑動
                         ScrollView scrollView = new ScrollView(
                                 CategoryActivity.this
                         );
 
                         scrollView.addView(content);
 
-                        // 建立美術館官方作品頁面網址
+                        Artwork favArtwork = Artwork.fromApiArtwork(detail);
+                        Button favoriteButton = new Button(CategoryActivity.this);
+                        favoriteButton.setEnabled(false);
+                        setFavoriteButtonStyle(favoriteButton, false);
+
+                        if (favArtwork != null) {
+                            favoriteManager.isFavorite(favArtwork.getId(), new FavoriteManager.CheckFavoriteCallback() {
+                                @Override
+                                public void onResult(boolean isFavorite) {
+                                    if (isFinishing()) return;
+                                    setFavoriteButtonStyle(favoriteButton, isFavorite);
+                                }
+
+                                @Override
+                                public void onFailure(String errorMessage) {
+                                    if (isFinishing()) return;
+                                    setFavoriteButtonStyle(favoriteButton, false);
+                                }
+                            });
+
+                            favoriteButton.setOnClickListener(v -> {
+                                favoriteButton.setEnabled(false);
+                                favoriteManager.addFavorite(favArtwork, new FavoriteManager.ActionCallback() {
+                                    @Override
+                                    public void onSuccess() {
+                                        if (isFinishing()) return;
+                                        setFavoriteButtonStyle(favoriteButton, true);
+                                        Toast.makeText(CategoryActivity.this,
+                                                "已加入收藏！", Toast.LENGTH_SHORT).show();
+                                    }
+
+                                    @Override
+                                    public void onFailure(String errorMessage) {
+                                        if (isFinishing()) return;
+                                        setFavoriteButtonStyle(favoriteButton, false);
+                                        Toast.makeText(CategoryActivity.this,
+                                                "收藏失敗：" + errorMessage, Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                            });
+                        }
+
                         String artworkPage =
                                 "https://www.artic.edu/artworks/"
                                         + detail.id;
 
-                        // 建立前往官方頁面的按鈕
                         Button linkButton = new Button(
                                 CategoryActivity.this
                         );
@@ -413,7 +460,6 @@ public class CategoryActivity extends AppCompatActivity {
                             startActivity(intent);
                         });
 
-                        // 將詳細資料與官方連結放入對話框
                         LinearLayout dialogLayout = new LinearLayout(
                                 CategoryActivity.this
                         );
@@ -426,10 +472,11 @@ public class CategoryActivity extends AppCompatActivity {
                                 scrollView,
                                 new LinearLayout.LayoutParams(
                                         LinearLayout.LayoutParams.MATCH_PARENT,
-                                        dpToPx(430)
+                                        dpToPx(380)
                                 )
                         );
 
+                        dialogLayout.addView(favoriteButton);
                         dialogLayout.addView(linkButton);
 
                         new AlertDialog.Builder(CategoryActivity.this)
@@ -463,6 +510,20 @@ public class CategoryActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    private void setFavoriteButtonStyle(Button button, boolean isSaved) {
+        if (isSaved) {
+            button.setEnabled(false);
+            button.setBackgroundTintList(ColorStateList.valueOf(COLOR_SAVED_GRAY));
+            button.setTextColor(COLOR_TEXT_SAVED);
+            button.setText("✓ 已收藏");
+        } else {
+            button.setEnabled(true);
+            button.setBackgroundTintList(ColorStateList.valueOf(COLOR_ACTIVE_FAVORITE));
+            button.setTextColor(COLOR_TEXT_WHITE);
+            button.setText("❤️ 加入收藏");
+        }
     }
 
     /**

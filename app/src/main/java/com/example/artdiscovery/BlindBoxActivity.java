@@ -6,7 +6,11 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,10 +21,6 @@ import androidx.cardview.widget.CardView;
 import com.airbnb.lottie.LottieAnimationView;
 import com.example.artdiscovery.firebase.FavoriteManager;
 import com.example.artdiscovery.model.Artwork;
-
-import java.util.Arrays;
-import java.util.List;
-import java.util.Random;
 
 public class BlindBoxActivity extends AppCompatActivity {
 
@@ -35,6 +35,7 @@ public class BlindBoxActivity extends AppCompatActivity {
     private Button btnOpenBoxAction;
 
     private CardView cardRevealedArtwork;
+    private WebView webRevealedArtwork;
     private TextView tvRevealedLabel;
     private TextView tvRevealedTitle;
     private TextView tvRevealedArtist;
@@ -42,17 +43,12 @@ public class BlindBoxActivity extends AppCompatActivity {
     private Button btnFavoriteRevealed;
 
     private FavoriteManager favoriteManager;
-    private final Random random = new Random();
-    private final List<Artwork> sampleArtworks = Arrays.asList(
-            new Artwork("art_1889_starry", "The Starry Night 星夜", "Vincent van Gogh", "1889", ""),
-            new Artwork("art_1893_scream", "The Scream 吶喊", "Edvard Munch", "1893", ""),
-            new Artwork("art_1931_memory", "The Persistence of Memory 記憶的永恆", "Salvador Dalí", "1931", ""),
-            new Artwork("art_1831_wave", "The Great Wave off Kanagawa 神奈川沖浪裏", "Katsushika Hokusai", "c. 1831", "")
-    );
 
     private Artwork currentArtwork;
+    private String currentImageId = "";
     private boolean isCurrentSaved = false;
     private boolean isPlayingAnimation = false;
+    private boolean isFetchingArtwork = false;
     private boolean isEnglish = false;
 
     @Override
@@ -67,6 +63,29 @@ public class BlindBoxActivity extends AppCompatActivity {
         updateLanguageUI();
         setupLottieListener();
         setupListeners();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        loadLanguagePreference();
+        updateLanguageUI();
+        if (currentArtwork != null && cardRevealedArtwork.getVisibility() == View.VISIBLE) {
+            refreshFavoriteState(currentArtwork.getId());
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webRevealedArtwork != null) {
+            try {
+                webRevealedArtwork.stopLoading();
+                webRevealedArtwork.destroy();
+            } catch (Exception ignored) {
+            }
+            webRevealedArtwork = null;
+        }
+        super.onDestroy();
     }
 
     private void loadLanguagePreference() {
@@ -86,22 +105,51 @@ public class BlindBoxActivity extends AppCompatActivity {
         tvRevealedArtist = findViewById(R.id.tvRevealedArtist);
         tvRevealedDate = findViewById(R.id.tvRevealedDate);
         btnFavoriteRevealed = findViewById(R.id.btnFavoriteRevealed);
+
+        if (cardRevealedArtwork != null && cardRevealedArtwork.getChildCount() > 0
+                && cardRevealedArtwork.getChildAt(0) instanceof LinearLayout) {
+            LinearLayout innerLayout = (LinearLayout) cardRevealedArtwork.getChildAt(0);
+            webRevealedArtwork = new WebView(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(200));
+            lp.bottomMargin = dpToPx(12);
+            webRevealedArtwork.setLayoutParams(lp);
+
+            WebSettings settings = webRevealedArtwork.getSettings();
+            settings.setJavaScriptEnabled(true);
+            settings.setDomStorageEnabled(true);
+            settings.setLoadWithOverviewMode(true);
+            settings.setUseWideViewPort(true);
+            settings.setLoadsImagesAutomatically(true);
+            webRevealedArtwork.setVerticalScrollBarEnabled(false);
+            webRevealedArtwork.setHorizontalScrollBarEnabled(false);
+
+            innerLayout.addView(webRevealedArtwork, 0);
+        }
     }
 
     private void updateLanguageUI() {
         if (isEnglish) {
             btnBackFromBlindBox.setText("← Back");
             tvBlindBoxTitle.setText("Art Blind Box");
-            btnOpenBoxAction.setText(cardRevealedArtwork.getVisibility() == View.VISIBLE
-                    ? "🎁 Draw Again"
-                    : "🎁 Open Blind Box");
+            if (isFetchingArtwork) {
+                btnOpenBoxAction.setText("🎁 Opening blind box...");
+            } else {
+                btnOpenBoxAction.setText(cardRevealedArtwork.getVisibility() == View.VISIBLE
+                        ? "🎁 Draw Again"
+                        : "🎁 Open Blind Box");
+            }
             tvRevealedLabel.setText("Revealed Artwork");
         } else {
             btnBackFromBlindBox.setText("← 返回");
             tvBlindBoxTitle.setText("藝術盲盒");
-            btnOpenBoxAction.setText(cardRevealedArtwork.getVisibility() == View.VISIBLE
-                    ? "🎁 再抽一次"
-                    : "🎁 開啟盲盒");
+            if (isFetchingArtwork) {
+                btnOpenBoxAction.setText("🎁 正在打開盲盒...");
+            } else {
+                btnOpenBoxAction.setText(cardRevealedArtwork.getVisibility() == View.VISIBLE
+                        ? "🎁 再抽一次"
+                        : "🎁 開啟盲盒");
+            }
             tvRevealedLabel.setText("揭曉作品");
         }
         updateFavoriteButtonUI();
@@ -149,14 +197,47 @@ public class BlindBoxActivity extends AppCompatActivity {
         });
     }
 
-    private void startBlindBoxAnimation() {
-        if (isPlayingAnimation) {
+    private void startBlindBoxFromApi() {
+        if (isPlayingAnimation || isFetchingArtwork) {
             return;
         }
-        currentArtwork = sampleArtworks.get(random.nextInt(sampleArtworks.size()));
-        isCurrentSaved = false;
-        lottieBlindBox.setProgress(0f);
-        lottieBlindBox.playAnimation();
+
+        isFetchingArtwork = true;
+        btnOpenBoxAction.setEnabled(false);
+        cardRevealedArtwork.setVisibility(View.GONE);
+        updateLanguageUI();
+
+        ArtworkApi.fetchRandomArtwork(new ArtworkApi.Callback() {
+            @Override
+            public void onSuccess(ArtworkApi.Artwork apiArtwork) {
+                if (isFinishing()) {
+                    return;
+                }
+                isFetchingArtwork = false;
+                btnOpenBoxAction.setEnabled(true);
+                currentArtwork = Artwork.fromApiArtwork(apiArtwork);
+                currentImageId = apiArtwork.imageId != null ? apiArtwork.imageId.trim() : "";
+                isCurrentSaved = false;
+
+                lottieBlindBox.setProgress(0f);
+                lottieBlindBox.playAnimation();
+            }
+
+            @Override
+            public void onError(String errorMessage) {
+                if (isFinishing()) {
+                    return;
+                }
+                isFetchingArtwork = false;
+                btnOpenBoxAction.setEnabled(true);
+                updateLanguageUI();
+
+                String msg = isEnglish
+                        ? "Unable to open blind box: " + errorMessage
+                        : "無法打開盲盒：" + errorMessage;
+                Toast.makeText(BlindBoxActivity.this, msg, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void revealArtwork() {
@@ -167,16 +248,38 @@ public class BlindBoxActivity extends AppCompatActivity {
         tvRevealedArtist.setText(currentArtwork.getArtist());
         tvRevealedDate.setText(currentArtwork.getDateDisplay());
 
-        // 先設為可按狀態，再向 Firestore 確認這件作品是否已存在於收藏中
+        String imageIdToLoad = (currentImageId != null && !currentImageId.isEmpty())
+                ? currentImageId
+                : currentArtwork.extractImageId();
+
+        if (webRevealedArtwork != null) {
+            if (imageIdToLoad != null && !imageIdToLoad.isEmpty()) {
+                webRevealedArtwork.setVisibility(View.VISIBLE);
+                String imageUrl = "https://www.artic.edu/iiif/2/" + imageIdToLoad + "/full/843,/0/default.jpg";
+                webRevealedArtwork.loadUrl(imageUrl);
+            } else {
+                webRevealedArtwork.setVisibility(View.GONE);
+            }
+        }
+
         isCurrentSaved = false;
         updateFavoriteButtonUI();
         cardRevealedArtwork.setVisibility(View.VISIBLE);
         updateLanguageUI();
+        refreshFavoriteState(currentArtwork.getId());
+    }
 
-        favoriteManager.isFavorite(currentArtwork.getId(), new FavoriteManager.CheckFavoriteCallback() {
+    private void refreshFavoriteState(String artworkId) {
+        if (artworkId == null || artworkId.isEmpty()) {
+            return;
+        }
+        favoriteManager.isFavorite(artworkId, new FavoriteManager.CheckFavoriteCallback() {
             @Override
             public void onResult(boolean isFavorite) {
-                if (currentArtwork != null && currentArtwork.getId().equals(getCurrentArtworkIdSafely())) {
+                if (isFinishing()) {
+                    return;
+                }
+                if (currentArtwork != null && artworkId.equals(currentArtwork.getId())) {
                     isCurrentSaved = isFavorite;
                     updateFavoriteButtonUI();
                 }
@@ -184,19 +287,14 @@ public class BlindBoxActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(String errorMessage) {
-                // 查詢失敗時維持可按狀態，不阻擋使用者收藏
             }
         });
-    }
-
-    private String getCurrentArtworkIdSafely() {
-        return currentArtwork != null ? currentArtwork.getId() : "";
     }
 
     private void setupListeners() {
         btnBackFromBlindBox.setOnClickListener(v -> finish());
 
-        btnOpenBoxAction.setOnClickListener(v -> startBlindBoxAnimation());
+        btnOpenBoxAction.setOnClickListener(v -> startBlindBoxFromApi());
 
         btnFavoriteRevealed.setOnClickListener(v -> {
             if (currentArtwork == null || isCurrentSaved) {
@@ -207,6 +305,9 @@ public class BlindBoxActivity extends AppCompatActivity {
             favoriteManager.addFavorite(currentArtwork, new FavoriteManager.ActionCallback() {
                 @Override
                 public void onSuccess() {
+                    if (isFinishing()) {
+                        return;
+                    }
                     isCurrentSaved = true;
                     updateFavoriteButtonUI();
                     Toast.makeText(
@@ -218,6 +319,9 @@ public class BlindBoxActivity extends AppCompatActivity {
 
                 @Override
                 public void onFailure(String errorMessage) {
+                    if (isFinishing()) {
+                        return;
+                    }
                     isCurrentSaved = false;
                     updateFavoriteButtonUI();
                     Toast.makeText(
@@ -228,5 +332,9 @@ public class BlindBoxActivity extends AppCompatActivity {
                 }
             });
         });
+    }
+
+    private int dpToPx(int dp) {
+        return (int) (dp * getResources().getDisplayMetrics().density + 0.5f);
     }
 }
