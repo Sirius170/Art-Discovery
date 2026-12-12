@@ -1,0 +1,410 @@
+Index: app/src/main/java/com/example/artdiscovery/MainActivity.java
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>package com.example.artdiscovery;\r\n\r\nimport android.content.SharedPreferences;\r\nimport android.os.Bundle;\r\nimport android.widget.Button;\r\nimport android.widget.ImageView;\r\nimport android.widget.TextView;\r\nimport android.widget.Toast;\r\n\r\nimport androidx.appcompat.app.AppCompatActivity;\r\nimport androidx.cardview.widget.CardView;\r\n\r\nimport java.text.SimpleDateFormat;\r\nimport java.util.Date;\r\nimport java.util.Locale;\r\n\r\npublic class MainActivity extends AppCompatActivity {\r\n\r\n    // SharedPreferences 設定常數（後續其他頁面也可共用）\r\n    public static final String PREF_NAME = \"AppSettings\";\r\n    public static final String KEY_IS_ENGLISH = \"is_english\";\r\n\r\n    private TextView tvAppSubtitle;\r\n    private TextView tvDailySectionTitle;\r\n    private TextView tvDailyDate;\r\n    private TextView tvDailyTitle;\r\n    private TextView tvDailyArtist;\r\n    private ImageView ivDailyArtwork;\r\n    private CardView cardDailyArtwork;\r\n\r\n    private Button btnToggleLang;\r\n    private Button btnOpenBlindBox;\r\n    private Button btnSearch;\r\n    private Button btnFavorites;\r\n\r\n    private boolean isEnglish = false;\r\n\r\n    @Override\r\n    protected void onCreate(Bundle savedInstanceState) {\r\n        super.onCreate(savedInstanceState);\r\n        setContentView(R.layout.activity_main);\r\n\r\n        initViews();\r\n        loadLanguagePreference();\r\n        setupDailyDate();\r\n        updateLanguageUI();\r\n        setupListeners();\r\n    }\r\n\r\n    private void initViews() {\r\n        tvAppSubtitle = findViewById(R.id.tvAppSubtitle);\r\n        tvDailySectionTitle = findViewById(R.id.tvDailySectionTitle);\r\n        tvDailyDate = findViewById(R.id.tvDailyDate);\r\n        tvDailyTitle = findViewById(R.id.tvDailyTitle);\r\n        tvDailyArtist = findViewById(R.id.tvDailyArtist);\r\n        ivDailyArtwork = findViewById(R.id.ivDailyArtwork);\r\n        cardDailyArtwork = findViewById(R.id.cardDailyArtwork);\r\n\r\n        btnToggleLang = findViewById(R.id.btnToggleLang);\r\n        btnOpenBlindBox = findViewById(R.id.btnOpenBlindBox);\r\n        btnSearch = findViewById(R.id.btnSearch);\r\n        btnFavorites = findViewById(R.id.btnFavorites);\r\n    }\r\n\r\n    /**\r\n     * 讀取上次儲存的語言偏好設定（預設為中文）\r\n     */\r\n    private void loadLanguagePreference() {\r\n        SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);\r\n        isEnglish = prefs.getBoolean(KEY_IS_ENGLISH, false);\r\n    }\r\n\r\n    /**\r\n     * 儲存語言偏好設定\r\n     */\r\n    private void saveLanguagePreference(boolean english) {\r\n        SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);\r\n        prefs.edit().putBoolean(KEY_IS_ENGLISH, english).apply();\r\n    }\r\n\r\n    /**\r\n     * 根據目前語言狀態更新首頁所有文字\r\n     */\r\n    private void updateLanguageUI() {\r\n        if (isEnglish) {\r\n            btnToggleLang.setText(\"中文\");\r\n            tvAppSubtitle.setText(\"Art Blind Box | Explore Classic Masterpieces\");\r\n            tvDailySectionTitle.setText(\"Daily Art Pick\");\r\n            tvDailyTitle.setText(\"Loading today's pick...\");\r\n            tvDailyArtist.setText(\"Tap to view artwork details\");\r\n            btnOpenBlindBox.setText(\"\uD83C\uDF81 Open Today's Blind Box\");\r\n            btnSearch.setText(\"\uD83D\uDD0D Search & Filter\");\r\n            btnFavorites.setText(\"❤\uFE0F My Favorites\");\r\n        } else {\r\n            btnToggleLang.setText(\"EN\");\r\n            tvAppSubtitle.setText(\"藝術盲盒｜探索世界各地的經典作品\");\r\n            tvDailySectionTitle.setText(\"每日藝術推薦\");\r\n            tvDailyTitle.setText(\"今日推薦作品載入中...\");\r\n            tvDailyArtist.setText(\"點擊查看作品詳細資訊\");\r\n            btnOpenBlindBox.setText(\"\uD83C\uDF81 開啟今日藝術盲盒\");\r\n            btnSearch.setText(\"\uD83D\uDD0D 搜尋與分類\");\r\n            btnFavorites.setText(\"❤\uFE0F 我的收藏\");\r\n        }\r\n    }\r\n\r\n    /**\r\n     * 顯示今日日期（yyyy-MM-dd），後續會作為「每日藝術推薦」的固定日期基準\r\n     */\r\n    private void setupDailyDate() {\r\n        String today = new SimpleDateFormat(\"yyyy-MM-dd\", Locale.getDefault()).format(new Date());\r\n        tvDailyDate.setText(today);\r\n    }\r\n\r\n    private void setupListeners() {\r\n        // 0. 切換中／英文介面\r\n        btnToggleLang.setOnClickListener(v -> {\r\n            isEnglish = !isEnglish;\r\n            saveLanguagePreference(isEnglish);\r\n            updateLanguageUI();\r\n\r\n            String msg = isEnglish ? \"Switched to English\" : \"已切換為中文介面\";\r\n            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();\r\n        });\r\n\r\n        // 1. 點擊每日推薦卡片\r\n        cardDailyArtwork.setOnClickListener(v -> {\r\n            String msg = isEnglish ? \"Daily Pick Details (Coming Soon)\" : \"每日推薦詳情（開發中）\";\r\n            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();\r\n        });\r\n\r\n        // 2. 前往藝術盲盒頁面（A + B 協作）\r\n        btnOpenBlindBox.setOnClickListener(v -> {\r\n            // TODO: 建立 BlindBoxActivity 後解除下方註解\r\n            // startActivity(new Intent(MainActivity.this, BlindBoxActivity.class));\r\n            String msg = isEnglish ? \"Opening: Art Blind Box\" : \"即將前往：藝術盲盒\";\r\n            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();\r\n        });\r\n\r\n        // 3. 前往搜尋與分類頁面（A 負責）\r\n        btnSearch.setOnClickListener(v -> {\r\n            // TODO: 與 A 整合 SearchActivity 後解除下方註解\r\n            // startActivity(new Intent(MainActivity.this, SearchActivity.class));\r\n            String msg = isEnglish ? \"Opening: Search & Filter\" : \"即將前往：搜尋與分類\";\r\n            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();\r\n        });\r\n\r\n        // 4. 前往我的收藏頁面（B 負責）\r\n        btnFavorites.setOnClickListener(v -> {\r\n            // TODO: 建立 FavoritesActivity 後解除下方註解\r\n            // startActivity(new Intent(MainActivity.this, FavoritesActivity.class));\r\n            String msg = isEnglish ? \"Opening: My Favorites\" : \"即將前往：我的收藏\";\r\n            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();\r\n        });\r\n    }\r\n}
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/app/src/main/java/com/example/artdiscovery/MainActivity.java b/app/src/main/java/com/example/artdiscovery/MainActivity.java
+--- a/app/src/main/java/com/example/artdiscovery/MainActivity.java	(revision 1b74605185a2e577b60868f2fd03d1c6b4c7056d)
++++ b/app/src/main/java/com/example/artdiscovery/MainActivity.java	(date 1797060119787)
+@@ -1,6 +1,10 @@
+ package com.example.artdiscovery;
+ 
++import android.content.Intent;
+ import android.content.SharedPreferences;
++import android.content.res.ColorStateList;
++import android.graphics.Color;
++import android.net.Uri;
+ import android.os.Bundle;
+ import android.widget.Button;
+ import android.widget.ImageView;
+@@ -10,29 +14,42 @@
+ import androidx.appcompat.app.AppCompatActivity;
+ import androidx.cardview.widget.CardView;
+ 
++import com.example.artdiscovery.firebase.FavoriteManager;
++import com.example.artdiscovery.model.Artwork;
++
+ import java.text.SimpleDateFormat;
+ import java.util.Date;
+ import java.util.Locale;
+ 
+ public class MainActivity extends AppCompatActivity {
+ 
+-    // SharedPreferences 設定常數（後續其他頁面也可共用）
+     public static final String PREF_NAME = "AppSettings";
+     public static final String KEY_IS_ENGLISH = "is_english";
+ 
++    private static final int COLOR_ACTIVE_FAVORITE = Color.parseColor("#E63946");
++    private static final int COLOR_SAVED_GRAY = Color.parseColor("#ADB5BD");
++    private static final int COLOR_TEXT_WHITE = Color.parseColor("#FFFFFF");
++    private static final int COLOR_TEXT_SAVED = Color.parseColor("#495057");
++
+     private TextView tvAppSubtitle;
+     private TextView tvDailySectionTitle;
+     private TextView tvDailyDate;
+     private TextView tvDailyTitle;
+     private TextView tvDailyArtist;
+     private ImageView ivDailyArtwork;
++    private Button btnFavoriteDaily;
+     private CardView cardDailyArtwork;
+ 
+     private Button btnToggleLang;
+     private Button btnOpenBlindBox;
+     private Button btnSearch;
+     private Button btnFavorites;
++    private Button btnOpenCategory;
+ 
++    private FavoriteManager favoriteManager;
++    private ArtworkApi.Artwork dailyArtwork;
++    private Artwork dailyModelArtwork;
++    private boolean isDailySaved = false;
+     private boolean isEnglish = false;
+ 
+     @Override
+@@ -40,11 +57,31 @@
+         super.onCreate(savedInstanceState);
+         setContentView(R.layout.activity_main);
+ 
++        initFavoriteManager();
+         initViews();
+         loadLanguagePreference();
+         setupDailyDate();
+         updateLanguageUI();
+         setupListeners();
++        loadDailyArtworkFromApi();
++    }
++
++    @Override
++    protected void onResume() {
++        super.onResume();
++        loadLanguagePreference();
++        updateLanguageUI();
++        if (dailyModelArtwork != null) {
++            refreshDailyFavoriteState(dailyModelArtwork.getId());
++        }
++    }
++
++    private void initFavoriteManager() {
++        try {
++            favoriteManager = new FavoriteManager(this);
++        } catch (Exception e) {
++            favoriteManager = null;
++        }
+     }
+ 
+     private void initViews() {
+@@ -54,102 +91,243 @@
+         tvDailyTitle = findViewById(R.id.tvDailyTitle);
+         tvDailyArtist = findViewById(R.id.tvDailyArtist);
+         ivDailyArtwork = findViewById(R.id.ivDailyArtwork);
++        btnFavoriteDaily = findViewById(R.id.btnFavoriteDaily);
+         cardDailyArtwork = findViewById(R.id.cardDailyArtwork);
+ 
+         btnToggleLang = findViewById(R.id.btnToggleLang);
+         btnOpenBlindBox = findViewById(R.id.btnOpenBlindBox);
+         btnSearch = findViewById(R.id.btnSearch);
+         btnFavorites = findViewById(R.id.btnFavorites);
++        btnOpenCategory = findViewById(R.id.btnOpenCategory);
++
++        if (ivDailyArtwork != null) {
++            ivDailyArtwork.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
++            ivDailyArtwork.setImageResource(android.R.drawable.ic_menu_gallery);
++        }
+     }
+ 
+-    /**
+-     * 讀取上次儲存的語言偏好設定（預設為中文）
+-     */
+     private void loadLanguagePreference() {
+-        SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+-        isEnglish = prefs.getBoolean(KEY_IS_ENGLISH, false);
++        try {
++            SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
++            isEnglish = prefs.getBoolean(KEY_IS_ENGLISH, false);
++        } catch (Exception e) {
++            isEnglish = false;
++        }
+     }
+ 
+-    /**
+-     * 儲存語言偏好設定
+-     */
+     private void saveLanguagePreference(boolean english) {
+-        SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+-        prefs.edit().putBoolean(KEY_IS_ENGLISH, english).apply();
++        try {
++            SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
++            prefs.edit().putBoolean(KEY_IS_ENGLISH, english).apply();
++        } catch (Exception ignored) {
++        }
+     }
+ 
+-    /**
+-     * 根據目前語言狀態更新首頁所有文字
+-     */
+     private void updateLanguageUI() {
+         if (isEnglish) {
+-            btnToggleLang.setText("中文");
+-            tvAppSubtitle.setText("Art Blind Box | Explore Classic Masterpieces");
+-            tvDailySectionTitle.setText("Daily Art Pick");
+-            tvDailyTitle.setText("Loading today's pick...");
+-            tvDailyArtist.setText("Tap to view artwork details");
+-            btnOpenBlindBox.setText("🎁 Open Today's Blind Box");
+-            btnSearch.setText("🔍 Search & Filter");
+-            btnFavorites.setText("❤️ My Favorites");
++            if (btnToggleLang != null) btnToggleLang.setText("中文");
++            if (tvAppSubtitle != null) tvAppSubtitle.setText("Art Blind Box | Explore Classic Masterpieces");
++            if (tvDailySectionTitle != null) tvDailySectionTitle.setText("Daily Art Pick");
++            if (btnOpenBlindBox != null) btnOpenBlindBox.setText("🎁 Open Today's Blind Box");
++            if (btnSearch != null) btnSearch.setText("🔍 Search Artists");
++            if (btnFavorites != null) btnFavorites.setText("❤️ My Favorites");
++            if (btnOpenCategory != null) btnOpenCategory.setText("🏷️ Categories");
++        } else {
++            if (btnToggleLang != null) btnToggleLang.setText("EN");
++            if (tvAppSubtitle != null) tvAppSubtitle.setText("藝術盲盒｜探索世界各地的經典作品");
++            if (tvDailySectionTitle != null) tvDailySectionTitle.setText("每日藝術推薦");
++            if (btnOpenBlindBox != null) btnOpenBlindBox.setText("🎁 開啟今日藝術盲盒");
++            if (btnSearch != null) btnSearch.setText("🔍 藝術家搜尋");
++            if (btnFavorites != null) btnFavorites.setText("❤️ 我的收藏");
++            if (btnOpenCategory != null) btnOpenCategory.setText("🏷️ 作品類型分類");
++        }
++
++        if (dailyArtwork != null) {
++            if (tvDailyTitle != null) {
++                tvDailyTitle.setText(dailyArtwork.title != null ? dailyArtwork.title : "");
++            }
++            if (tvDailyArtist != null) {
++                String artist = dailyArtwork.artistTitle != null ? dailyArtwork.artistTitle : "";
++                String date = dailyArtwork.dateDisplay != null ? dailyArtwork.dateDisplay : "";
++                tvDailyArtist.setText(date.isEmpty() ? artist : artist + " (" + date + ")");
++            }
++        } else {
++            if (tvDailyTitle != null) {
++                tvDailyTitle.setText(isEnglish ? "Loading today's pick..." : "今日推薦作品載入中...");
++            }
++            if (tvDailyArtist != null) {
++                tvDailyArtist.setText(isEnglish ? "Tap to view artwork details" : "點擊查看作品詳細資訊");
++            }
++        }
++
++        updateDailyFavoriteButtonUI();
++    }
++
++    private void updateDailyFavoriteButtonUI() {
++        if (btnFavoriteDaily == null) {
++            return;
++        }
++        if (dailyModelArtwork == null) {
++            btnFavoriteDaily.setEnabled(false);
++            btnFavoriteDaily.setBackgroundTintList(ColorStateList.valueOf(COLOR_SAVED_GRAY));
++            btnFavoriteDaily.setTextColor(COLOR_TEXT_SAVED);
++            btnFavoriteDaily.setText(isEnglish ? "❤️ Save" : "❤️ 收藏");
++            return;
++        }
++
++        if (isDailySaved) {
++            btnFavoriteDaily.setEnabled(false);
++            btnFavoriteDaily.setBackgroundTintList(ColorStateList.valueOf(COLOR_SAVED_GRAY));
++            btnFavoriteDaily.setTextColor(COLOR_TEXT_SAVED);
++            btnFavoriteDaily.setText(isEnglish ? "✓ Saved" : "✓ 已收藏");
+         } else {
+-            btnToggleLang.setText("EN");
+-            tvAppSubtitle.setText("藝術盲盒｜探索世界各地的經典作品");
+-            tvDailySectionTitle.setText("每日藝術推薦");
+-            tvDailyTitle.setText("今日推薦作品載入中...");
+-            tvDailyArtist.setText("點擊查看作品詳細資訊");
+-            btnOpenBlindBox.setText("🎁 開啟今日藝術盲盒");
+-            btnSearch.setText("🔍 搜尋與分類");
+-            btnFavorites.setText("❤️ 我的收藏");
++            btnFavoriteDaily.setEnabled(true);
++            btnFavoriteDaily.setBackgroundTintList(ColorStateList.valueOf(COLOR_ACTIVE_FAVORITE));
++            btnFavoriteDaily.setTextColor(COLOR_TEXT_WHITE);
++            btnFavoriteDaily.setText(isEnglish ? "❤️ Save" : "❤️ 收藏");
+         }
+     }
+ 
+-    /**
+-     * 顯示今日日期（yyyy-MM-dd），後續會作為「每日藝術推薦」的固定日期基準
+-     */
++    private void loadDailyArtworkFromApi() {
++        dailyModelArtwork = null;
++        isDailySaved = false;
++        updateDailyFavoriteButtonUI();
++
++        ArtworkApi.fetchRandomArtwork(new ArtworkApi.Callback() {
++            @Override
++            public void onSuccess(ArtworkApi.Artwork artwork) {
++                if (isFinishing() || isDestroyed()) return;
++                dailyArtwork = artwork;
++                dailyModelArtwork = Artwork.fromApiArtwork(artwork);
++                isDailySaved = false;
++                updateLanguageUI();
++
++                if (dailyModelArtwork != null) {
++                    refreshDailyFavoriteState(dailyModelArtwork.getId());
++                }
++            }
++
++            @Override
++            public void onError(String errorMessage) {
++                if (isFinishing() || isDestroyed()) return;
++                if (tvDailyTitle != null) {
++                    tvDailyTitle.setText(isEnglish ? "Unable to load pick" : "無法載入推薦作品");
++                }
++                if (tvDailyArtist != null) {
++                    tvDailyArtist.setText(isEnglish ? "Tap to retry" : "點擊重新載入");
++                }
++                updateDailyFavoriteButtonUI();
++            }
++        });
++    }
++
++    private void refreshDailyFavoriteState(String artworkId) {
++        if (favoriteManager == null || artworkId == null || artworkId.isEmpty()) {
++            return;
++        }
++        favoriteManager.isFavorite(artworkId, new FavoriteManager.CheckFavoriteCallback() {
++            @Override
++            public void onResult(boolean isFavorite) {
++                if (isFinishing() || isDestroyed()) return;
++                if (dailyModelArtwork != null && artworkId.equals(dailyModelArtwork.getId())) {
++                    isDailySaved = isFavorite;
++                    updateDailyFavoriteButtonUI();
++                }
++            }
++
++            @Override
++            public void onFailure(String errorMessage) {
++            }
++        });
++    }
++
+     private void setupDailyDate() {
+-        String today = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
+-        tvDailyDate.setText(today);
++        if (tvDailyDate != null) {
++            String today = new SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(new Date());
++            tvDailyDate.setText(today);
++        }
+     }
+ 
+     private void setupListeners() {
+-        // 0. 切換中／英文介面
+-        btnToggleLang.setOnClickListener(v -> {
+-            isEnglish = !isEnglish;
+-            saveLanguagePreference(isEnglish);
+-            updateLanguageUI();
++        if (btnToggleLang != null) {
++            btnToggleLang.setOnClickListener(v -> {
++                isEnglish = !isEnglish;
++                saveLanguagePreference(isEnglish);
++                updateLanguageUI();
+ 
+-            String msg = isEnglish ? "Switched to English" : "已切換為中文介面";
+-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+-        });
++                String msg = isEnglish ? "Switched to English" : "已切換為中文介面";
++                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
++            });
++        }
++
++        if (btnFavoriteDaily != null) {
++            btnFavoriteDaily.setOnClickListener(v -> {
++                if (dailyModelArtwork == null || isDailySaved || favoriteManager == null) {
++                    return;
++                }
++                btnFavoriteDaily.setEnabled(false);
+ 
+-        // 1. 點擊每日推薦卡片
+-        cardDailyArtwork.setOnClickListener(v -> {
+-            String msg = isEnglish ? "Daily Pick Details (Coming Soon)" : "每日推薦詳情（開發中）";
+-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+-        });
++                favoriteManager.addFavorite(dailyModelArtwork, new FavoriteManager.ActionCallback() {
++                    @Override
++                    public void onSuccess() {
++                        if (isFinishing() || isDestroyed()) return;
++                        isDailySaved = true;
++                        updateDailyFavoriteButtonUI();
++                        Toast.makeText(
++                                MainActivity.this,
++                                isEnglish ? "Saved to favorites!" : "已加入收藏！",
++                                Toast.LENGTH_SHORT
++                        ).show();
++                    }
++
++                    @Override
++                    public void onFailure(String errorMessage) {
++                        if (isFinishing() || isDestroyed()) return;
++                        isDailySaved = false;
++                        updateDailyFavoriteButtonUI();
++                        Toast.makeText(
++                                MainActivity.this,
++                                (isEnglish ? "Failed: " : "收藏失敗：") + errorMessage,
++                                Toast.LENGTH_SHORT
++                        ).show();
++                    }
++                });
++            });
++        }
++
++        if (cardDailyArtwork != null) {
++            cardDailyArtwork.setOnClickListener(v -> {
++                if (dailyArtwork == null) {
++                    loadDailyArtworkFromApi();
++                    return;
++                }
++                String url = "https://www.artic.edu/artworks/" + dailyArtwork.id;
++                try {
++                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
++                } catch (Exception e) {
++                    Toast.makeText(MainActivity.this, url, Toast.LENGTH_SHORT).show();
++                }
++            });
++        }
+ 
+-        // 2. 前往藝術盲盒頁面（A + B 協作）
+-        btnOpenBlindBox.setOnClickListener(v -> {
+-            // TODO: 建立 BlindBoxActivity 後解除下方註解
+-            // startActivity(new Intent(MainActivity.this, BlindBoxActivity.class));
+-            String msg = isEnglish ? "Opening: Art Blind Box" : "即將前往：藝術盲盒";
+-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+-        });
++        if (btnOpenBlindBox != null) {
++            btnOpenBlindBox.setOnClickListener(v ->
++                    startActivity(new Intent(MainActivity.this, BlindBoxActivity.class)));
++        }
+ 
+-        // 3. 前往搜尋與分類頁面（A 負責）
+-        btnSearch.setOnClickListener(v -> {
+-            // TODO: 與 A 整合 SearchActivity 後解除下方註解
+-            // startActivity(new Intent(MainActivity.this, SearchActivity.class));
+-            String msg = isEnglish ? "Opening: Search & Filter" : "即將前往：搜尋與分類";
+-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+-        });
++        if (btnSearch != null) {
++            btnSearch.setOnClickListener(v ->
++                    startActivity(new Intent(MainActivity.this, SearchActivity.class)));
++        }
+ 
+-        // 4. 前往我的收藏頁面（B 負責）
+-        btnFavorites.setOnClickListener(v -> {
+-            // TODO: 建立 FavoritesActivity 後解除下方註解
+-            // startActivity(new Intent(MainActivity.this, FavoritesActivity.class));
+-            String msg = isEnglish ? "Opening: My Favorites" : "即將前往：我的收藏";
+-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+-        });
++        if (btnFavorites != null) {
++            btnFavorites.setOnClickListener(v ->
++                    startActivity(new Intent(MainActivity.this, FavoriteActivity.class)));
++        }
++
++        if (btnOpenCategory != null) {
++            btnOpenCategory.setOnClickListener(v ->
++                    startActivity(new Intent(MainActivity.this, CategoryActivity.class)));
++        }
+     }
+ }
+\ No newline at end of file
