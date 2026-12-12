@@ -140,8 +140,8 @@ public class MainActivity extends AppCompatActivity {
         });
 
         btnOpenBlindBox.setOnClickListener(v -> {
-            String msg = isEnglish ? "Opening: Art Blind Box" : "即將前往：藝術盲盒";
-            Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+            Intent intent = new Intent(MainActivity.this, BlindBoxActivity.class);
+            startActivity(intent);
         });
 
         btnSearch.setOnClickListener(v -> {
